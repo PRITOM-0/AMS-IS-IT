@@ -2,6 +2,7 @@ import express from "express";
 
 import {
   getAssets,
+  AssetswithEmoployeeAndVendor,
   getAssetById,
   createAsset,
   updateAsset,
@@ -14,6 +15,7 @@ import { authorizeRoles } from "../middleware/roleMiddleware.js";
 const router = express.Router();
 
 router.get("/", protect, getAssets);
+router.get("/withemployeeandvendor", protect, AssetswithEmoployeeAndVendor);
 router.get("/:id", protect, getAssetById);
 
 router.post("/",protect, createAsset);

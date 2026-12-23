@@ -8,6 +8,7 @@ import Layout from "./components/Layout";
 import Splash from "./pages/Splash";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import Inventory from "./pages/Inventory";
 import Assets from "./pages/Assets";
 import AssetDetails from "./pages/AssetDetails";
 import AddAsset from "./pages/AddAsset";
@@ -183,6 +184,9 @@ function App() {
 
         {/* Assets */}
         <Route path="assets" element={<Assets />} />
+
+        {/* Inventory */}
+        <Route path="inventory" element={<Inventory />} />
 
         <Route path="assets/addAsset" element={<AddAsset />} />
 

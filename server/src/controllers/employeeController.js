@@ -1,5 +1,6 @@
 import Employee from "../models/Employee.js";
 import Asset from "../models/Asset.js";
+import { createLog } from "./logsController.js";
 
 
 // GET /api/employees
@@ -55,6 +56,14 @@ export const createEmployee = async (req, res) => {
       assethistory: req.body.assethistory || []
     });
 
+    // Log the creation action
+    await createLog({
+      performar: req.user.username,
+      on: "Employees",
+      action: "CREATE",
+      employeename: employee.name,
+    });
+
     res.status(201).json(employee);
   } catch (error) {
     console.error("Create employee error:", error);
@@ -87,6 +96,13 @@ export const updateEmployee = async (req, res) => {
         message: "Employee not found"
       });
     }
+    // Log the update action
+    await createLog({
+      performar: req.user.username,
+      on: "Employees",
+      action: "UPDATE",
+      employeename: employee.name,
+    });
 
     res.status(200).json(employee);
   } catch (error) {
@@ -165,6 +181,13 @@ export const deleteEmployee = async (req, res) => {
     res.status(200).json({
       message: "Employee deleted successfully",
       employee,
+    });
+    // Log the deletion action
+    await createLog({
+      performar: req.user.username,
+      on: "Employees",
+      action: "DELETE",
+      employeename: employee.name,
     });
   } catch (error) {
     console.error("Delete employee error:", error);

@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
+import { createLog } from "./logsController.js";
 
 // Create JWT
 const createToken = (userId) => {
@@ -46,6 +47,14 @@ export const loginUser = async (req, res) => {
       role: user.role,
     };
 
+    //login user action log
+    await createLog({
+      performar: username,
+      on: "On AMS-IS-IT",
+      action: "LOGIN",
+
+    });
+
     res.status(200).json({
       message: "Login successful",
       user: userData,
@@ -65,6 +74,8 @@ export const loginUser = async (req, res) => {
 // POST /api/auth/logout
 export const logoutUser = async (req, res) => {
   try {
+    
+
     res.clearCookie("token", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -76,6 +87,12 @@ export const logoutUser = async (req, res) => {
 
     res.status(200).json({
       message: "Logout successful",
+    });
+    //logout user action log
+    await createLog({
+      performar: req.user.username,
+      on: "From AMS-IS-IT",
+      action: "LOGOUT",
     });
 
   } catch (error) {

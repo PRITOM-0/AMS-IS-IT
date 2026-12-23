@@ -1,5 +1,6 @@
 import Vendor from "../models/Vendor.js";
 import Asset from "../models/Asset.js";
+import { createLog } from "./logsController.js";
 
 // GET /api/vendors
 export const getVendors = async (req, res) => {
@@ -55,6 +56,13 @@ export const createVendor = async (req, res) => {
     });
 
     res.status(201).json(vendor);
+    // Log the creation action
+    await createLog({
+      performar: req.user.username,
+      on: "Vendors",
+      action: "CREATE",
+      vendorname: vendor.vendorName,
+    });
   } catch (error) {
     console.error("Create vendor error:", error);
 
@@ -88,6 +96,13 @@ export const updateVendor = async (req, res) => {
     }
 
     res.status(200).json(vendor);
+    // Log the update action
+    await createLog({
+      performar: req.user.username,
+      on: "Vendors",
+      action: "UPDATE",
+      vendorname: vendor.vendorName,
+    });
   } catch (error) {
     console.error("Update vendor error:", error);
 
@@ -121,6 +136,13 @@ export const patchVendor = async (req, res) => {
     }
 
     res.status(200).json(vendor);
+    // Log the patch action
+    await createLog({
+      performar: req.user.username,
+      on: "Vendors",
+      action: "PATCH",
+      vendorname: vendor.vendorName,
+    });
   } catch (error) {
     console.error("Patch vendor error:", error);
 
@@ -162,6 +184,13 @@ export const deleteVendor = async (req, res) => {
       success: true,
       message: "Vendor deleted successfully",
       vendor,
+    });
+    // Log the deletion action
+    await createLog({
+      performar: req.user.username,
+      on: "Vendors",
+      action: "DELETE",
+      vendorname: vendor.vendorName,
     });
   } catch (error) {
     console.error("Delete vendor error:", error);

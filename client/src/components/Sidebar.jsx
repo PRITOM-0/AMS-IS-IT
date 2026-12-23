@@ -12,6 +12,7 @@ import {
   FaBuilding,
   FaHistory
 } from "react-icons/fa";
+import { MdInventory } from "react-icons/md";
 import { LuImport,LuPrinter  } from "react-icons/lu";
 import { LayoutDashboard } from "lucide-react";
 
@@ -30,14 +31,14 @@ function Sidebar({ user }) {
           path: "/",
         },
         {
-          label: "Assets",
+          label: "Inventory",
           icon: <FaBoxOpen size={17} />,
-          path: "/assets",
+          path: "/inventory",
         },
         {
-          label: "Add Asset",
-          icon: <FaPlusCircle size={17} />,
-          path: "/assets/addAsset",
+          label: "Assets",
+          icon: <MdInventory  size={17} />,
+          path: "/assets",
         },
         {
           label: "Assign Assets",

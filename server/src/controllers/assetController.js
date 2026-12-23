@@ -65,6 +65,15 @@ export const createAsset = async (req, res) => {
 
     const asset = await Asset.create(assetData);
 
+    // Log the creation action
+    await createLog({
+      performar: req.user.username,
+      on: "Assets",
+      action: "CREATE",
+      assetname: asset.equipment,
+      assetcode: asset.assetCode,
+    });
+
     res.status(201).json(asset);
   } catch (error) {
     console.error("Create asset error:", error);
@@ -194,21 +203,46 @@ export const deleteAsset = async (req, res) => {
       asset,
     });
 
-    const logEntry = new ActivityLog({
-      performar: req.user.name,
-      on: "Asset",
-      assetid: assetId,
-      userid: req.user._id,
+    // Log the deletion action
+    await createLog({
+      performar: req.user.username,
+      on: "Assets",
       action: "DELETE",
-      change: `Asset deleted: ${asset.name}`,
+      assetname: asset.equipment,
+      assetcode: asset.assetCode,
     });
-
-    await logEntry.save();
   } catch (error) {
     console.error("Delete asset error:", error);
 
     res.status(500).json({
       message: "Failed to delete asset",
+      error: error.message,
+    });
+  }
+};
+
+// GET /api/assets-with-employee-vendor
+export const AssetswithEmoployeeAndVendor = async (req, res) => {
+  try {
+    let assets = await Asset.find().sort({ createdAt: -1 }).populate("employeeId").populate("vendorId");
+
+    if (
+      req.user.role?.toLowerCase() !== "admin" &&
+      !req.user.locations?.some((l) => l.toLowerCase() === "all")
+    ) {
+      assets = assets.filter((asset) =>
+        req.user.locations
+          .map((l) => l.toLowerCase())
+          .includes(asset.location?.toLowerCase()),
+      );
+    }
+
+    res.status(200).json(assets);
+  } catch (error) {
+    console.error("Get assets error:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch assets",
       error: error.message,
     });
   }

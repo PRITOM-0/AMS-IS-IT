@@ -37,14 +37,17 @@ const logSchema = new mongoose.Schema(
     },
     assetcode: {
       type: String,
+      default: "",
       trim: true,
     },
     username: {
       type: String,
+      default: "",
       trim: true,
     },
     vendorname: {
       type: String,
+      default: "",
       trim: true,
     }
   }

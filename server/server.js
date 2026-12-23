@@ -17,12 +17,18 @@ import importRoutes from "./src/routes/importRoutes.js";
 import readingRoutes from "./src/routes/readingRoutes.js";
 import logRoutes from "./src/routes/logRoute.js";
 
+import itemRoute from "./src/routes/itemRoute.js";
+
+
+
+
 
 dotenv.config();
 
 const app = express();
 
 const PORT = process.env.PORT;
+
 // const HOST = "127.0.0.1";
 const HOST = "localhost";
 
@@ -87,6 +93,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/list", listRoutes);
 
 app.use("/api/logs", logRoutes);
+
+app.use("/api/items", itemRoute);
 
 app.use(
   "/api/import",

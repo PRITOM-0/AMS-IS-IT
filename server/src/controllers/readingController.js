@@ -1,13 +1,22 @@
-
 import mongoose from "mongoose";
 import Reading from "../models/Reading.js";
 import Asset from "../models/Asset.js";
 import XLSX from "xlsx";
+import { createLog } from "./logsController.js";
 
 const months = [
-  "January", "February", "March", "April",
-  "May", "June", "July", "August",
-  "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 function parseMonth(month, year) {
@@ -17,7 +26,7 @@ function parseMonth(month, year) {
   }
 
   const index = months.findIndex(
-    (m) => m.toLowerCase() === String(month || "").toLowerCase()
+    (m) => m.toLowerCase() === String(month || "").toLowerCase(),
   );
 
   if (index < 0 || !Number.isInteger(Number(year))) return null;
@@ -34,7 +43,7 @@ function validCounters(data) {
         data[key] !== "" &&
         data[key] != null &&
         Number.isFinite(Number(data[key])) &&
-        Number(data[key]) >= 0
+        Number(data[key]) >= 0,
     ) &&
     Number(data.bwEnd) >= Number(data.bwStart) &&
     Number(data.colorEnd) >= Number(data.colorStart)
@@ -63,15 +72,24 @@ export const getReadings = async (req, res) => {
     const reading = await Reading.findOne({ assetId }).lean();
 
     const monthOrder = [
-      "January", "February", "March", "April",
-      "May", "June", "July", "August",
-      "September", "October", "November", "December",
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
     ];
 
     const monthlyReading = (reading?.monthlyReading || []).sort(
       (a, b) =>
         b.year - a.year ||
-        monthOrder.indexOf(b.month) - monthOrder.indexOf(a.month)
+        monthOrder.indexOf(b.month) - monthOrder.indexOf(a.month),
     );
 
     return res.json({
@@ -125,7 +143,7 @@ export const saveReading = async (req, res) => {
 
     if (
       reading?.monthlyReading.some(
-        (r) => r.month === parsed.month && r.year === parsed.year
+        (r) => r.month === parsed.month && r.year === parsed.year,
       )
     ) {
       return res.status(409).json({
@@ -152,6 +170,13 @@ export const saveReading = async (req, res) => {
         monthlyReading: [entry],
       });
     }
+
+    // Log the creation action
+    await createLog({
+      performar: req.user.username,
+      on: "Printer Readings",
+      action: "CREATE",
+    });
 
     res.status(201).json(reading);
   } catch (err) {
@@ -192,7 +217,7 @@ export const updateReading = async (req, res) => {
       (r) =>
         String(r._id) !== id &&
         r.month === parsed.month &&
-        r.year === parsed.year
+        r.year === parsed.year,
     );
 
     if (duplicate) {
@@ -211,6 +236,12 @@ export const updateReading = async (req, res) => {
     });
 
     await reading.save();
+    // Log the update action
+    await createLog({
+      performar: req.user.username,
+      on: "Printer Readings",
+      action: "UPDATE",
+    });
     res.json(reading);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -237,20 +268,25 @@ export const deleteReading = async (req, res) => {
     reading.monthlyReading.pull({ _id: id });
     await reading.save();
 
+    // Log the deletion action
+    await createLog({
+      performar: req.user.username,
+      on: "Printer Readings",
+      action: "DELETE",
+    });
+
     res.json({ message: "Monthly reading deleted successfully." });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-
 export const getReadingReport = async (req, res) => {
   try {
     const { from, to, assetIds } = req.body;
 
     const validMonth = (value) =>
-      typeof value === "string" &&
-      /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+      typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
     if (!validMonth(from) || !validMonth(to) || from > to) {
       return res.status(400).json({
@@ -281,16 +317,17 @@ export const getReadingReport = async (req, res) => {
         key: current,
         year,
         month,
-        label: new Date(year, month - 1, 1)
-          .toLocaleString("en-US", { month: "short" }) +
-          ` ${year}`,
+        label:
+          new Date(year, month - 1, 1).toLocaleString("en-US", {
+            month: "short",
+          }) + ` ${year}`,
       });
 
       const next = new Date(year, month, 1);
-      current =
-        `${next.getFullYear()}-${String(
-          next.getMonth() + 1,
-        ).padStart(2, "0")}`;
+      current = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(
+        2,
+        "0",
+      )}`;
     }
 
     const ids = [...new Set(assetIds.map(String))];
@@ -329,9 +366,7 @@ export const getReadingReport = async (req, res) => {
 
         const monthNumber =
           monthNumbers[monthText] ||
-          ( /^\d{1,2}$/.test(monthText)
-            ? Number(monthText)
-            : null);
+          (/^\d{1,2}$/.test(monthText) ? Number(monthText) : null);
 
         if (!monthNumber || monthNumber > 12) continue;
 
@@ -378,19 +413,13 @@ export const getReadingReport = async (req, res) => {
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
 
-    worksheet["!cols"] = Object.keys(rows[0] || {}).map(
-      (heading) => ({
-        wch: Math.max(18, heading.length + 2),
-      }),
-    );
+    worksheet["!cols"] = Object.keys(rows[0] || {}).map((heading) => ({
+      wch: Math.max(18, heading.length + 2),
+    }));
 
     const workbook = XLSX.utils.book_new();
 
-    XLSX.utils.book_append_sheet(
-      workbook,
-      worksheet,
-      "Printer Reading Report",
-    );
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Printer Reading Report");
 
     const buffer = XLSX.write(workbook, {
       type: "buffer",
@@ -406,6 +435,12 @@ export const getReadingReport = async (req, res) => {
       "Content-Disposition",
       `attachment; filename="printer-reading-${from}-to-${to}.xlsx"`,
     );
+    // Log the export action
+    await createLog({
+      performar: req.user.username,
+      on: "Printer Readings",
+      action: "EXPORT",
+    });
 
     return res.send(buffer);
   } catch (error) {
@@ -428,8 +463,7 @@ export const exportSinglePrinterReadings = async (req, res) => {
     }
 
     const validMonth = (value) =>
-      typeof value === "string" &&
-      /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+      typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
     if (!validMonth(from) || !validMonth(to) || from > to) {
       return res.status(400).json({
@@ -468,21 +502,15 @@ export const exportSinglePrinterReadings = async (req, res) => {
 
         const monthNumber =
           monthNumbers[monthText] ||
-          (/^\d{1,2}$/.test(monthText)
-            ? Number(monthText)
-            : null);
+          (/^\d{1,2}$/.test(monthText) ? Number(monthText) : null);
 
         if (!monthNumber || monthNumber > 12) return null;
 
-        const key =
-          `${item.year}-${String(monthNumber).padStart(2, "0")}`;
+        const key = `${item.year}-${String(monthNumber).padStart(2, "0")}`;
 
         return { item, key };
       })
-      .filter(
-        (entry) =>
-          entry && entry.key >= from && entry.key <= to
-      )
+      .filter((entry) => entry && entry.key >= from && entry.key <= to)
       .sort((a, b) => a.key.localeCompare(b.key));
 
     const rows = selectedReadings.map(({ item, key }) => {
@@ -510,15 +538,21 @@ export const exportSinglePrinterReadings = async (req, res) => {
       };
     });
 
-    const worksheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{
-      "Asset Code": asset.assetCode || "",
-      Brand: asset.brand || "",
-      Model: asset.model || "",
-      Company: asset.company || "",
-      Location: asset.location || "",
-      Department: asset.department || "",
-      Month: "No readings found for selected period",
-    }]);
+    const worksheet = XLSX.utils.json_to_sheet(
+      rows.length
+        ? rows
+        : [
+            {
+              "Asset Code": asset.assetCode || "",
+              Brand: asset.brand || "",
+              Model: asset.model || "",
+              Company: asset.company || "",
+              Location: asset.location || "",
+              Department: asset.department || "",
+              Month: "No readings found for selected period",
+            },
+          ],
+    );
 
     worksheet["!cols"] = Object.keys(rows[0] || {}).map((heading) => ({
       wch: Math.max(15, heading.length + 2),
@@ -526,11 +560,7 @@ export const exportSinglePrinterReadings = async (req, res) => {
 
     const workbook = XLSX.utils.book_new();
 
-    XLSX.utils.book_append_sheet(
-      workbook,
-      worksheet,
-      "Printer Readings"
-    );
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Printer Readings");
 
     const buffer = XLSX.write(workbook, {
       type: "buffer",
@@ -539,14 +569,19 @@ export const exportSinglePrinterReadings = async (req, res) => {
 
     res.setHeader(
       "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
 
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="printer-${asset.assetCode || assetId}-${from}-to-${to}.xlsx"`
+      `attachment; filename="printer-${asset.assetCode || assetId}-${from}-to-${to}.xlsx"`,
     );
-
+    // Log the export action
+    await createLog({
+      performar: req.user.username,
+      on: "Printer Readings",
+      action: "EXPORT",
+    });
     return res.send(buffer);
   } catch (error) {
     console.error("Single printer export error:", error);
@@ -556,4 +591,3 @@ export const exportSinglePrinterReadings = async (req, res) => {
     });
   }
 };
-

@@ -105,7 +105,7 @@ const AssetCard = ({ asset }) => {
   let lifeCategory = "No Purchase Date";
   
   let cardBg =
-    "border-sky-200 bg-gradient-to-br from-sky-50 via-sky-50/70 to-slate-50";
+    "border-sky-400 bg-gradient-to-br from-sky-50 via-sky-50/70 to-slate-50";
 
   if (validPurchaseDate && life && ageInYears !== null) {
     if (ageInYears >= life.agLife) {
@@ -115,11 +115,11 @@ const AssetCard = ({ asset }) => {
     } else if (ageInYears >= life.warranty) {
       lifeCategory = "Warranty Expired";
       cardBg =
-        "border-amber-200 bg-gradient-to-br from-amber-200 via-amber-50/70 to-white";
+        "border-amber-400 bg-gradient-to-br from-amber-200 via-amber-50/70 to-white";
     } else {
       lifeCategory = "Has Life";
       cardBg =
-        "border-emerald-200 bg-gradient-to-br from-emerald-200 via-emerald-50/70 to-white";
+        "border-emerald-400 bg-gradient-to-br from-emerald-200 via-emerald-50/70 to-white";
     }
   }
 

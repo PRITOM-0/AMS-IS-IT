@@ -27,7 +27,7 @@ const oldUserSchema = new mongoose.Schema(
       default: "",
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const assetSchema = new mongoose.Schema(
@@ -106,10 +106,10 @@ const assetSchema = new mongoose.Schema(
     },
 
     employeeId: {
-      type: String,
-      default: "",
-},
-
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Employee",
+      default: null,
+    },
     receivedDate: {
       type: String,
       default: "",
@@ -146,9 +146,10 @@ const assetSchema = new mongoose.Schema(
     },
 
     vendorId: {
-      type: String,
-      default: "",
-},
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Vendor",
+      default: null,
+    },
 
     remarks: {
       type: String,
@@ -182,7 +183,7 @@ const assetSchema = new mongoose.Schema(
   },
   {
     versionKey: false,
-  }
+  },
 );
 
 export default mongoose.model("Asset", assetSchema);

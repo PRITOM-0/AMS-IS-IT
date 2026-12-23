@@ -1,4 +1,5 @@
 import List from "../models/List.js";
+import { createLog } from "./logsController.js";
 
 const getOrCreateList = async () => {
   let list = await List.findOne();
@@ -62,6 +63,13 @@ export const updateList = async (req, res) => {
     await list.save();
 
     res.status(200).json(list);
+// Log the update action
+    await createLog({
+      performar: req.user.username,
+      on: "Company Info List",
+      action: "UPDATE",
+    });
+
   } catch (error) {
     console.error("Update list error:", error);
 
@@ -96,6 +104,13 @@ export const patchList = async (req, res) => {
     });
 
     await list.save();
+
+    // Log the update action
+    await createLog({
+      performar: req.user.username,
+      on: "Company Info List",
+      action: "UPDATE",
+    });
 
     res.status(200).json(list);
   } catch (error) {

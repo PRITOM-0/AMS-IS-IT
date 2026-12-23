@@ -1,4 +1,5 @@
 import Service from "../models/Service.js";
+import { createLog } from "./logsController.js";
 
 const generateServiceId = () => {
   return `SRV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -59,6 +60,13 @@ export const createService = async (req, res) => {
     });
 
     res.status(201).json(service);
+    // Log the creation action
+    await createLog({
+      performar: req.user.username,
+      on: "Services",
+      action: "CREATE",
+      serviceId: service._id,
+    });
   } catch (error) {
     console.error("Create service error:", error);
 
@@ -90,6 +98,14 @@ export const updateService = async (req, res) => {
         message: "Service not found"
       });
     }
+
+    // Log the update action
+    await createLog({
+      performar: req.user.username,
+      on: "Services",
+      action: "UPDATE",
+      serviceId: service._id,
+    });
 
     res.status(200).json(service);
   } catch (error) {

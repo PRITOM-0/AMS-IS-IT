@@ -1,4 +1,5 @@
 import User from "../models/User.js";
+import { createLog } from "./logsController.js";
 
 // GET /api/users
 export const getUsers = async (req, res) => {
@@ -82,6 +83,14 @@ export const createUser = async (req, res) => {
 
     delete response.password;
 
+    // Log the creation action
+    await createLog({
+      performar: req.user.username,
+      on: "Users",
+      action: "CREATE",
+      username: user.username,
+    });
+
     res.status(201).json(response);
   } catch (error) {
     console.error("Create user error:", error);
@@ -131,6 +140,14 @@ export const updateUser = async (req, res) => {
         message: "User not found"
       });
     }
+
+    // Log the update action
+    await createLog({
+      performar: req.user.username,
+      on: "Users",
+      action: "UPDATE",
+      username: user.username,
+    });
 
     res.status(200).json(user);
   } catch (error) {
@@ -182,6 +199,14 @@ export const patchUser = async (req, res) => {
       });
     }
 
+    // Log the patch action
+    await createLog({
+      performar: req.user.username,
+      on: "Users",
+      action: "PATCH",
+      username: user.username,
+    });
+
     res.status(200).json(user);
   } catch (error) {
     console.error("Patch user error:", error);
@@ -205,6 +230,14 @@ export const deleteUser = async (req, res) => {
         message: "User not found"
       });
     }
+
+    // Log the deletion action
+    await createLog({
+      performar: req.user.username,
+      on: "Users",
+      action: "DELETE",
+      username: user.username,
+    });
 
     res.status(200).json({
       message: "User deleted successfully"

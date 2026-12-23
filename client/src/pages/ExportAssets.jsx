@@ -11,23 +11,40 @@ import * as XLSX from "xlsx";
 import { API_BASE_URL } from "../env";
 
 const DEFAULT_EXPORT_FIELDS = [
-  "assetCode",
+  "employeeName",
+  "employeeId",
+  "designation",
+  "vendorName",
+  "contactPerson",
+  "contact",
+  "address",
+  "company",
+  "location",
+  "department",
+  "floor",
+  "room",
   "equipment",
+  "assetCode",
   "brand",
   "model",
   "serialNumber",
+  "specifications",
   "macAddress",
-  "department",
-  "location",
-  "floor",
+  "ecfNumber",
+  "workOrderNumber",
   "status",
+  "oldEmployeeName",
+  "oldEmployeeId",
+  "receivedDate",
   "purchaseDate",
   "purchasePrice",
   "warrantyStart",
   "warrantyEnd",
-  "vendorName",
+  "warrantyYears",
   "remarks",
-  "surveyReport",
+  "surveyStatus",
+  "upgradeEquipments",
+  "surveyTakenBy",
 ];
 
 // Helper to check if a purchaseDate string is a valid date
@@ -75,6 +92,8 @@ const matchesAge = (asset, AgeYears) => {
 const ExportAssets = () => {
   const navigate = useNavigate();
   const [assets, setAssets] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [vendors, setVendors] = useState([]);
 
   // Filter state
   const [filters, setFilters] = useState({
@@ -101,7 +120,7 @@ const ExportAssets = () => {
   useEffect(() => {
     const fetchAssets = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/assets`, {
+        const res = await fetch(`${API_BASE_URL}/assets/withemployeeandvendor`, {
           credentials: "include",
         });
         const data = await res.json();
@@ -111,9 +130,10 @@ const ExportAssets = () => {
         setAssets([]);
       }
     };
-
+    
     fetchAssets();
   }, []);
+  console.log("Assets for export:", assets);
 
   const dropdownOptions = useMemo(() => {
     const locations = new Set();
@@ -224,29 +244,21 @@ const ExportAssets = () => {
   }, [sortedAssets, filters]);
 
   useEffect(() => {
-    if (!filteredAssets.length) return;
+  const sortedKeys = DEFAULT_EXPORT_FIELDS;
 
-    const keys = new Set();
-    filteredAssets.forEach((asset) => {
-      Object.keys(asset || {}).forEach((key) => keys.add(key));
-    });
+  setAvailableExportFields(sortedKeys);
 
-    const sortedKeys = [...keys].sort();
+  setSelectedExportFields((prevSelected) => {
+    if (!isInitialized) {
+      setIsInitialized(true);
+      return [...DEFAULT_EXPORT_FIELDS];
+    }
 
-    setAvailableExportFields(
-      sortedKeys.length ? sortedKeys : DEFAULT_EXPORT_FIELDS,
-    );
+    const prevSet = new Set(prevSelected);
 
-    setSelectedExportFields((prevSelected) => {
-      if (!isInitialized) {
-        setIsInitialized(true);
-        const defaultSet = new Set(DEFAULT_EXPORT_FIELDS);
-        return sortedKeys.filter((key) => defaultSet.has(key));
-      }
-      const prevSet = new Set(prevSelected);
-      return sortedKeys.filter((key) => prevSet.has(key));
-    });
-  }, [filteredAssets, isInitialized]);
+    return sortedKeys.filter((key) => prevSet.has(key));
+  });
+}, [isInitialized]);
 
   const toggleExportField = (field) => {
     setSelectedExportFields((prev) =>
@@ -260,20 +272,62 @@ const ExportAssets = () => {
     if (!filteredAssets.length || !fields.length) return;
 
     const exportRows = filteredAssets.map((asset) => {
-      const row = {};
+  const employee = asset?.employeeId || {};
+  const vendor = asset?.vendorId || {};
+  const oldEmployee = asset?.oldUsers?.at(-1) || {};
 
-      fields.forEach((field) => {
-        const value = asset?.[field];
-        row[field] =
-          value === null || value === undefined
-            ? ""
-            : typeof value === "object"
-              ? JSON.stringify(value)
-              : value;
-      });
+  const fieldMapping = {
+    employeeName: employee.employeeName,
+    employeeId: employee.employeeId,
+    designation: employee.designation,
+    vendorName: vendor.vendorName,
+    contactPerson: vendor.contactPerson,
+    contact: vendor.contact,
+    address: vendor.address,
+    company: asset.company,
+    location: asset.location,
+    department: asset.department,
+    floor: asset.floor,
+    room: asset.room,
+    equipment: asset.equipment,
+    assetCode: asset.assetCode,
+    brand: asset.brand,
+    model: asset.model,
+    serialNumber: asset.serialNumber,
+    specifications: asset.specifications,
+    macAddress: asset.macAddress,
+    ecfNumber: asset.ecfNumber,
+    workOrderNumber: asset.workOrderNumber,
+    status: asset.status,
+    oldEmployeeName: oldEmployee.employeeName,
+    oldEmployeeId: oldEmployee.employeeId,
+    receivedDate: asset.receivedDate,
+    purchaseDate: asset.purchaseDate,
+    purchasePrice: asset.purchasePrice,
+    warrantyStart: asset.warrantyStart,
+    warrantyEnd: asset.warrantyEnd,
+    warrantyYears: asset.warrantyYears,
+    remarks: asset.remarks,
+    surveyStatus: asset.surveyStatus,
+    upgradeEquipments: asset.upgradeEquipments,
+    surveyTakenBy: asset.surveyTakenBy,
+  };
 
-      return row;
-    });
+  const row = {};
+
+  fields.forEach((field) => {
+    const value = fieldMapping[field];
+
+    row[field] =
+      value === null || value === undefined
+        ? ""
+        : typeof value === "object"
+          ? JSON.stringify(value)
+          : value;
+  });
+
+  return row;
+});
 
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.json_to_sheet(exportRows);
@@ -290,7 +344,7 @@ const ExportAssets = () => {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = `filtered-assets-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    link.download = `AMS-filtered-assets-${new Date().toISOString().slice(0, 10)}.xlsx`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -662,7 +716,7 @@ const ExportAssets = () => {
 
                       {/* User */}
                       <div className="px-3.5 py-2.5 text-slate-900 font-medium truncate">
-                        {asset.userName || asset.userCode || "-"}
+                        {asset.employeeId?.employeeName || "-"}
                       </div>
                     </Link>
                   );
