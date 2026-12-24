@@ -187,7 +187,7 @@ const EditAsset = () => {
 
       setVendors(vendorList);
       setUsers(userList);
-      console.log("Fetched Users:", userList);
+      
 
       // 4. Set Form & Pre-fill Vendor Search
       if (targetAsset) {
@@ -291,48 +291,49 @@ const EditAsset = () => {
       return;
     }
 
-    const pattern = getEquipmentPattern(formData.equipment);
-    const assetCode = formData.assetCode?.trim() || "";
+    // Comment out For skip pattern validation.
+    // const pattern = getEquipmentPattern(formData.equipment);
+    // const assetCode = formData.assetCode?.trim() || "";
 
-    // Validate Asset Code only when the selected equipment has a pattern
-    if (pattern) {
-      if (!assetCode) {
-        alert(`Asset Code is required for ${formData.equipment}.`);
-        return;
-      }
+    // // Validate Asset Code only when the selected equipment has a pattern
+    // if (pattern) {
+    //   if (!assetCode) {
+    //     alert(`Asset Code is required for ${formData.equipment}.`);
+    //     return;
+    //   }
 
-      const equipment = formData.equipment?.trim();
+    //   const equipment = formData.equipment?.trim();
 
-      // Printer, Monitor, and CPU allow both:
-      // 12345
-      // AHL-12345
-      const allowAhlPrefix = ["Printer", "Monitor", "CPU"].includes(equipment);
+    //   // Printer, Monitor, and CPU allow both:
+    //   // 12345
+    //   // AHL-12345
+    //   const allowAhlPrefix = ["Printer", "Monitor", "CPU"].includes(equipment);
 
-      const numericPattern = pattern.replace(/#/g, "[0-9]");
+    //   const numericPattern = pattern.replace(/#/g, "[0-9]");
 
-      const regex = new RegExp(
-        "^" + (allowAhlPrefix ? "(?:AHL-)?" : "") + numericPattern + "$",
-      );
+    //   const regex = new RegExp(
+    //     "^" + (allowAhlPrefix ? "(?:AHL-)?" : "") + numericPattern + "$",
+    //   );
 
-      if (!regex.test(assetCode)) {
-        alert(
-          `Invalid Asset Code.\n\n` +
-            `Equipment: ${formData.equipment}\n` +
-            `Required Pattern: ${
-              allowAhlPrefix ? `[AHL-]${pattern}` : pattern
-            }\n\n` +
-            `Example: ${
-              allowAhlPrefix
-                ? `${pattern.replace(/#+$/, "0038")} or AHL-${pattern.replace(
-                    /#+$/,
-                    "0038",
-                  )}`
-                : pattern.replace(/#+$/, "0038")
-            }`,
-        );
-        return;
-      }
-    }
+    //   if (!regex.test(assetCode)) {
+    //     alert(
+    //       `Invalid Asset Code.\n\n` +
+    //         `Equipment: ${formData.equipment}\n` +
+    //         `Required Pattern: ${
+    //           allowAhlPrefix ? `[AHL-]${pattern}` : pattern
+    //         }\n\n` +
+    //         `Example: ${
+    //           allowAhlPrefix
+    //             ? `${pattern.replace(/#+$/, "0038")} or AHL-${pattern.replace(
+    //                 /#+$/,
+    //                 "0038",
+    //               )}`
+    //             : pattern.replace(/#+$/, "0038")
+    //         }`,
+    //     );
+    //     return;
+    //   }
+    // }
     setShowConfirmModal(true);
   };
 
@@ -347,6 +348,7 @@ const EditAsset = () => {
       await axios.put(`${API_BASE_URL}/assets/${id}`, formData, {
         withCredentials: true
       });
+      
 
       setShowConfirmModal(false);
 
@@ -967,8 +969,9 @@ const EditAsset = () => {
                 </label>
 
                 <input
-                  type="date"
+                  type="text"
                   name="purchaseDate"
+                  placeholder="DD-MM-YYYY"
                   value={formData.purchaseDate}
                   onChange={handleChange}
                   className="w-full bg-slate-50 border border-slate-900 rounded-lg p-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-600"
@@ -984,6 +987,7 @@ const EditAsset = () => {
                 <input
                   type="number"
                   name="purchasePrice"
+                  
                   value={formData.purchasePrice}
                   onChange={handleChange}
                   className="w-full bg-slate-50 border border-slate-900 rounded-lg p-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-600"
@@ -1020,7 +1024,7 @@ const EditAsset = () => {
                 </label>
 
                 <input
-                  type="date"
+                  type="text"
                   name="warrantyStart"
                   value={formData.warrantyStart}
                   readOnly

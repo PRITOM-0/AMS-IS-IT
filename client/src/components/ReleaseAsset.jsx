@@ -79,7 +79,7 @@ const ReleaseAsset = ({ employee, asset, onReleased }) => {
       // 1. Prepare updated Asset payload
       const updatedAsset = {
         ...asset,
-        status: "Inactive",
+        status: "Instock",
         employeeId: "",
         receivedDate: "",
         oldUsers: [...oldUsers, oldUser],

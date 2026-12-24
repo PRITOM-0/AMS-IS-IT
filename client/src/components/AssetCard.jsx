@@ -54,6 +54,7 @@ const AssetCard = ({ asset }) => {
     department,
     floor,
     room,
+    employeeId,
     status,
     userName,
     userCode,
@@ -253,7 +254,7 @@ const AssetCard = ({ asset }) => {
       )}
 
       {/* Assigned user */}
-      {userName && (
+      {employeeId && (
         <div className="mt-3 min-w-0">
           <span className="mb-1 block text-[11px] font-bold uppercase tracking-widest text-slate-400">
             Assigned To
@@ -267,11 +268,10 @@ const AssetCard = ({ asset }) => {
             </span>
 
             <span
-              className="min-w-0 truncate"
+              className="min-w-0 truncate font-bold"
               title={`${userName}${userCode ? ` - ${userCode}` : ""}`}
             >
-              {userName}
-              {userCode ? ` - ${userCode}` : ""}
+              {employeeId?.employeeName || userName || "Unknown User"}
             </span>
           </div>
         </div>

@@ -59,6 +59,11 @@ export const createAsset = async (req, res) => {
   try {
     const assetData = {
       ...req.body,
+
+      // Convert empty ObjectId fields to null
+      employeeId: req.body.employeeId || null,
+      vendorId: req.body.vendorId || null,
+
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -86,9 +91,14 @@ export const createAsset = async (req, res) => {
 };
 
 // PUT /api/assets/:id
+
 export const updateAsset = async (req, res) => {
   try {
     const { _id, createdAt, ...updateData } = req.body;
+
+    // Convert empty ObjectId fields to null
+    updateData.employeeId = updateData.employeeId || null;
+    updateData.vendorId = updateData.vendorId || null;
 
     updateData.updatedAt = new Date().toISOString();
 
@@ -98,7 +108,7 @@ export const updateAsset = async (req, res) => {
       {
         returnDocument: "after",
         runValidators: true,
-      },
+      }
     );
 
     if (!asset) {
@@ -106,6 +116,7 @@ export const updateAsset = async (req, res) => {
         message: "Asset not found",
       });
     }
+
     // Log the update action
     await createLog({
       performar: req.user.username,
@@ -116,6 +127,7 @@ export const updateAsset = async (req, res) => {
     });
 
     res.status(200).json(asset);
+
   } catch (error) {
     console.error("Update asset error:", error);
 
@@ -125,6 +137,7 @@ export const updateAsset = async (req, res) => {
     });
   }
 };
+
 
 // PATCH /api/assets/:id
 export const patchAsset = async (req, res) => {

@@ -6,11 +6,11 @@ import { API_BASE_URL } from "../env";
 
 const INITIAL_FILTERS = {
   assetInfo: "",
-  location: "",
-  department: "",
-  equipment: "",
-  surveyStatus: "",
-  status: "",
+  location: [],
+  department: [],
+  equipment: [],
+  surveyStatus: [],
+  status: [],
   ageYears: 0,
   invalidDateOnly: false,
 };
@@ -61,22 +61,22 @@ const filterStrategies = {
     ].some((field) => field?.toLowerCase().includes(q));
   },
 
-  matchesLocation: (asset, location) =>
-    !location || asset.location === location,
+  matchesLocation: (asset, locations) =>
+    !locations?.length || locations.includes(asset.location),
 
-  matchesDepartment: (asset, department) =>
-    !department || asset.department === department,
+  matchesDepartment: (asset, departments) =>
+    !departments?.length || departments.includes(asset.department),
 
-  matchesEquipment: (asset, equipment) =>
-    !equipment || asset.equipment === equipment,
+  matchesEquipment: (asset, equipments) =>
+    !equipments?.length || equipments.includes(asset.equipment),
 
-  matchesSurveyStatus: (asset, surveyStatus) =>
-    !surveyStatus || asset.surveyStatus === surveyStatus,
+  matchesSurveyStatus: (asset, surveyStatuses) =>
+    !surveyStatuses?.length || surveyStatuses.includes(asset.surveyStatus),
 
-  matchesStatus: (asset, status) => {
-    if (status === "") return true;
-    if (status === "None") return !asset.status || asset.status.trim() === "";
-    return asset.status === status;
+  matchesStatus: (asset, statuses) => {
+    if (!statuses?.length) return true;
+    const assetStatus = asset.status?.trim() || "None";
+    return statuses.includes(assetStatus);
   },
 
   matchesAge: (asset, ageYears, invalidDateOnly) => {
@@ -118,7 +118,7 @@ export const useAssets = () => {
         setLoading(true);
 
         const [resAssets, resEmp] = await Promise.all([
-          fetch(`${API_BASE_URL}/assets`, {
+          fetch(`${API_BASE_URL}/assets/withemployeeandvendor`, {
             credentials: "include",
           }),
           fetch(`${API_BASE_URL}/employees`, {
@@ -154,31 +154,19 @@ export const useAssets = () => {
 
   // Filter options
   const filterOptions = useMemo(() => {
-    const locations = Array.from(
-      new Set(assets.map((a) => a.location).filter(Boolean)),
-    );
+    const sortAlphabetically = (values) =>
+      [...new Set(values)]
+        .sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: "base" }));
 
-    const departments = Array.from(
-      new Set(assets.map((a) => a.department).filter(Boolean)),
-    );
+    const locations = sortAlphabetically(assets.map((a) => a.location).filter(Boolean));
+    const departments = sortAlphabetically(assets.map((a) => a.department).filter(Boolean));
+    const equipments = sortAlphabetically(assets.map((a) => a.equipment).filter(Boolean));
+    const surveyStatuss = sortAlphabetically(assets.map((a) => a.surveyStatus).filter(Boolean));
+    const statuses = sortAlphabetically([
+      ...assets.map((a) => a.status?.trim() || "None"),
+    ]);
 
-    const equipments = Array.from(
-      new Set(assets.map((a) => a.equipment).filter(Boolean)),
-    );
-
-    const surveyStatuss = Array.from(
-      new Set(assets.map((a) => a.surveyStatus).filter(Boolean)),
-    );
-
-    const statuses = Array.from(new Set(assets.map((a) => a.status)));
-
-    return {
-      locations,
-      departments,
-      equipments,
-      surveyStatuss,
-      statuses,
-    };
+    return { locations, departments, equipments, surveyStatuss, statuses };
   }, [assets]);
 
   // Filter and sort
@@ -256,81 +244,163 @@ export const useAssets = () => {
 // 3. PRESENTATIONAL SUB-COMPONENTS
 // ==========================================
 
-const ActiveFilterBadges = ({ filters, onFilterChange }) => {
-  const activeEntries = Object.entries(filters).filter(
-    ([key, value]) =>
-      Boolean(value) && key !== "ageYears" && key !== "invalidDateOnly",
+const FILTER_LABELS = {
+  location: "Location",
+  department: "Department",
+  equipment: "Equipment",
+  surveyStatus: "Survey Report",
+  status: "Status",
+};
+
+const SearchableMultiSelect = ({ label, options, value, onChange, placeholder }) => {
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const selectedValues = Array.isArray(value) ? value : [];
+  const visibleOptions = options.filter((option) =>
+    String(option).toLowerCase().includes(search.trim().toLowerCase()),
   );
 
-  const hasAgeFilter = Boolean(filters.ageYears);
-  const hasInvalidDateFilter = Boolean(filters.invalidDateOnly);
-
-  if (activeEntries.length === 0 && !hasAgeFilter && !hasInvalidDateFilter)
-    return null;
+  const toggleOption = (option) => {
+    onChange(
+      selectedValues.includes(option)
+        ? selectedValues.filter((item) => item !== option)
+        : [...selectedValues, option],
+    );
+  };
 
   return (
-    <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-indigo-200/60">
-      <span className="text-xs font-semibold text-slate-500">
-        Active Filters:
-      </span>
-
-      {/* Age Filter Badge */}
-      {hasAgeFilter && !hasInvalidDateFilter && (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-          <strong>Min Age:</strong> {filters.ageYears}+ yrs
-          <button
-            onClick={() => onFilterChange("ageYears", "")}
-            className="hover:text-indigo-900 transition-colors ml-1"
-          >
-            <X size={12} />
-          </button>
+    <div className="relative">
+      <label className="text-xs font-semibold text-gray-600 block mb-1">{label}</label>
+      <button
+        type="button"
+        onClick={() => setOpen((previous) => !previous)}
+        className="w-full min-h-[38px] border border-gray-300 rounded-lg px-3 py-2 text-sm text-left bg-white flex items-center justify-between gap-2 outline-none focus:ring-2 focus:ring-indigo-400"
+      >
+        <span className="truncate">
+          {selectedValues.length
+            ? `${selectedValues.length} selected`
+            : placeholder}
         </span>
+        <span className="text-gray-500">{open ? "▴" : "▾"}</span>
+      </button>
+
+      {open && (
+        <div className="absolute z-[99] bg-gray-200 border border-gray-900 shadow-lg rounded-md">
+          <div className="p-2 border-b border-gray-100">
+            <input
+              type="text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={`Search ${label.toLowerCase()}...`}
+              className="w-full rounded-md border border-gray-300 px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-300"
+              autoFocus
+            />
+            <div className="flex justify-between gap-2 mt-2">
+              <button
+                type="button"
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                onClick={() => onChange([...options])}
+              >
+                Select all
+              </button>
+              <button
+                type="button"
+                className="text-xs font-semibold text-gray-500 hover:text-red-600"
+                onClick={() => onChange([])}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+          <div className="max-h-56 overflow-y-auto p-1">
+            {visibleOptions.length ? (
+              visibleOptions.map((option) => (
+                <label
+                  key={option}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm text-gray-700 hover:bg-indigo-50"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedValues.includes(option)}
+                    onChange={() => toggleOption(option)}
+                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span className="break-words">{option}</span>
+                </label>
+              ))
+            ) : (
+              <p className="px-3 py-4 text-center text-xs text-gray-400">
+                No matching options
+              </p>
+            )}
+          </div>
+        </div>
       )}
-
-      {/* Invalid Date Badge */}
-      {hasInvalidDateFilter && (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
-          <strong>Date Status:</strong> Invalid / Missing Date
-          <button
-            onClick={() => onFilterChange("invalidDateOnly", false)}
-            className="hover:text-rose-900 transition-colors ml-1"
-          >
-            <X size={12} />
-          </button>
-        </span>
-      )}
-
-      {/* Standard Field Badges */}
-      {activeEntries.map(([key, value]) => (
-        <span
-          key={key}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200"
-        >
-          <strong className="capitalize">
-            {key.replace(/([A-Z])/g, " $1")}:
-          </strong>{" "}
-          {value}
-          <button
-            onClick={() => onFilterChange(key, "")}
-            className="hover:text-indigo-900 transition-colors"
-          >
-            <X size={12} />
-          </button>
-        </span>
-      ))}
     </div>
   );
 };
 
-const AssetFilterBar = ({
-  filters,
-  filterOptions,
-  onFilterChange,
-  onReset,
-}) => (
+const ActiveFilterBadges = ({ filters, onFilterChange }) => {
+  const activeEntries = Object.entries(filters).filter(
+    ([key, value]) =>
+      key !== "ageYears" &&
+      key !== "invalidDateOnly" &&
+      (Array.isArray(value) ? value.length > 0 : Boolean(value)),
+  );
+  const hasAgeFilter = Boolean(filters.ageYears);
+  const hasInvalidDateFilter = Boolean(filters.invalidDateOnly);
+
+  if (!activeEntries.length && !hasAgeFilter && !hasInvalidDateFilter) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-indigo-200/60">
+      <span className="text-xs font-semibold text-slate-500">Active Filters:</span>
+      {hasAgeFilter && !hasInvalidDateFilter && (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <strong>Min Age:</strong> {filters.ageYears}+ yrs
+          <button onClick={() => onFilterChange("ageYears", "")} className="ml-1 hover:text-indigo-900">
+            <X size={12} />
+          </button>
+        </span>
+      )}
+      {hasInvalidDateFilter && (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
+          <strong>Date Status:</strong> Invalid / Missing Date
+          <button onClick={() => onFilterChange("invalidDateOnly", false)} className="ml-1 hover:text-rose-900">
+            <X size={12} />
+          </button>
+        </span>
+      )}
+      {activeEntries.map(([key, value]) => {
+        const values = Array.isArray(value) ? value : [value];
+        return values.map((item) => (
+          <span
+            key={`${key}-${item}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200"
+          >
+            <strong>{FILTER_LABELS[key] || key}:</strong> {item}
+            <button
+              onClick={() =>
+                onFilterChange(
+                  key,
+                  Array.isArray(value) ? value.filter((selected) => selected !== item) : "",
+                )
+              }
+              className="hover:text-indigo-900"
+              aria-label={`Remove ${item} filter`}
+            >
+              <X size={12} />
+            </button>
+          </span>
+        ));
+      })}
+    </div>
+  );
+};
+
+const AssetFilterBar = ({ filters, filterOptions, onFilterChange, onReset }) => (
   <div className="mb-2">
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 items-end">
-      {/* Asset Info Input */}
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 items-end">
       <div className="lg:col-span-2">
         <label className="text-xs font-semibold text-gray-600 block mb-1">
           Search Code, Name, User Code, Serial...
@@ -344,67 +414,30 @@ const AssetFilterBar = ({
         />
       </div>
 
-      {/* Equipment Dropdown */}
-      <div>
-        <label className="text-xs font-semibold text-gray-600 block mb-1">
-          Equipment
-        </label>
-        <select
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
-          value={filters.equipment}
-          onChange={(e) => onFilterChange("equipment", e.target.value)}
-        >
-          <option value="">All Equipment</option>
-          {filterOptions.equipments.map((eq) => (
-            <option key={eq} value={eq}>
-              {eq}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SearchableMultiSelect
+        label="Equipment"
+        options={filterOptions.equipments}
+        value={filters.equipment}
+        onChange={(value) => onFilterChange("equipment", value)}
+        placeholder="All Equipment"
+      />
+      <SearchableMultiSelect
+        label="Location"
+        options={filterOptions.locations}
+        value={filters.location}
+        onChange={(value) => onFilterChange("location", value)}
+        placeholder="All Locations"
+      />
+      <SearchableMultiSelect
+        label="Department"
+        options={filterOptions.departments}
+        value={filters.department}
+        onChange={(value) => onFilterChange("department", value)}
+        placeholder="All Departments"
+      />
 
-      {/* Location Dropdown */}
       <div>
-        <label className="text-xs font-semibold text-gray-600 block mb-1">
-          Location
-        </label>
-        <select
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
-          value={filters.location}
-          onChange={(e) => onFilterChange("location", e.target.value)}
-        >
-          <option value="">All Location</option>
-          {filterOptions.locations.map((loc) => (
-            <option key={loc} value={loc}>
-              {loc}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Department Dropdown */}
-      <div>
-        <label className="text-xs font-semibold text-gray-600 block mb-1">
-          Department
-        </label>
-        <select
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
-          value={filters.department}
-          onChange={(e) => onFilterChange("department", e.target.value)}
-        >
-          <option value="">All Department</option>
-          {filterOptions.departments.map((dept) => (
-            <option key={dept} value={dept}>
-              {dept}
-            </option>
-          ))}
-        </select>
-      </div>
-      {/* Min Asset Age (Years) & Invalid Date Option */}
-      <div>
-        <label className="text-xs font-semibold text-gray-600 block mb-1">
-          Min Age (Years)
-        </label>
+        <label className="text-xs font-semibold text-gray-600 block mb-1">Min Age (Years)</label>
         <div className="relative flex items-center">
           <input
             type="number"
@@ -426,77 +459,37 @@ const AssetFilterBar = ({
               type="checkbox"
               className="sr-only"
               checked={filters.invalidDateOnly}
-              onChange={(e) =>
-                onFilterChange("invalidDateOnly", e.target.checked)
-              }
+              onChange={(e) => onFilterChange("invalidDateOnly", e.target.checked)}
             />
             Invalid Date
           </label>
         </div>
       </div>
 
-      {/* Survey Report Dropdown */}
-      <div>
-        <label className="text-xs font-semibold text-gray-600 block mb-1">
-          Survey Report
-        </label>
-        <select
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
-          value={filters.surveyStatus}
-          onChange={(e) => onFilterChange("surveyStatus", e.target.value)}
-        >
-          <option value="">All Surveys</option>
-          {filterOptions.surveyStatuss.map((sr) => (
-            <option key={sr} value={sr}>
-              {sr}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SearchableMultiSelect
+        label="Survey Report"
+        options={filterOptions.surveyStatuss}
+        value={filters.surveyStatus}
+        onChange={(value) => onFilterChange("surveyStatus", value)}
+        placeholder="All Surveys"
+      />
+      <SearchableMultiSelect
+        label="Status"
+        options={filterOptions.statuses}
+        value={filters.status}
+        onChange={(value) => onFilterChange("status", value)}
+        placeholder="All Statuses"
+      />
 
-      {/* Status Dropdown */}
-      <div>
-        <label className="text-xs font-semibold text-gray-600 block mb-1">
-          Status
-        </label>
-        <select
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
-          value={filters.status}
-          onChange={(e) => onFilterChange("status", e.target.value)}
-        >
-          <option value="">All Status</option>
-          {filterOptions.statuses.length > 0 ? (
-            filterOptions.statuses.map((st) => {
-              const isNone = st === "" || !st || !st.trim();
-              return (
-                <option key={st || "None"} value={isNone ? "None" : st}>
-                  {isNone ? "None" : st}
-                </option>
-              );
-            })
-          ) : (
-            <>
-              <option value="Instock">Instock</option>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-              <option value="Removal">Removal</option>
-              <option value="None">None</option>
-            </>
-          )}
-        </select>
-      </div>
-
-      {/* Reset Button */}
       <div>
         <button
           onClick={onReset}
-          className="w-full h-[38px] text-xs font-bold text-red-700 border border-red-700   rounded-lg hover:bg-red-300 transition"
+          className="w-full h-[38px] text-xs font-bold text-red-700 border border-red-700 rounded-lg hover:bg-red-300 transition"
         >
           Reset
         </button>
       </div>
     </div>
-
     <ActiveFilterBadges filters={filters} onFilterChange={onFilterChange} />
   </div>
 );
@@ -623,7 +616,7 @@ const Assets = () => {
 
   return (
     <div className="p-6">
-      <div className="border border-indigo-200 text-indigo-700 bg-gradient-to-br from-indigo-100 via-white to-violet-100 p-6 shadow-[0_20px_45px_-20px_rgba(79,70,229,0.45)] backdrop-blur-sm rounded-xl mb-6">
+      <div className="relative z-10 border border-indigo-200 text-indigo-700 bg-gradient-to-br from-indigo-100 via-white to-violet-100 p-6 shadow-[0_20px_45px_-20px_rgba(79,70,229,0.45)] backdrop-blur-sm rounded-xl mb-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
           <div>
             <div className="flex items-center gap-3">

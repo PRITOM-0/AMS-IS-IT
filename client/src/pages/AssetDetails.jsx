@@ -37,57 +37,102 @@ const AssetDetails = () => {
   const formatDate = (date) => {
     if (!date) return "N/A";
 
-    const d = new Date(date);
-    if (isNaN(d.getTime())) return "N/A";
+    const months = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
 
-    return d.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    });
+    const match = String(date)
+      .trim()
+      .match(/^(\d{1,2})[-/\\](\d{1,2})[-/\\](\d{4})$/);
+
+    if (!match) return "N/A";
+
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = match[3];
+
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+      return "N/A";
+    }
+
+    return `${day} ${months[month - 1]} ${year}`;
   };
 
   const getTimeInUse = (date) => {
-    if (!date) return "N/A";
+  if (!date) return "N/A";
 
-    const start = new Date(date);
-    const now = new Date();
+  const match = String(date).trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (!match) return "N/A";
 
-    if (isNaN(start.getTime()) || start > now) return "N/A";
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
 
-    let years = now.getFullYear() - start.getFullYear();
-    let months = now.getMonth() - start.getMonth();
-    let days = now.getDate() - start.getDate();
+  const start = new Date(year, month - 1, day);
+  const now = new Date();
 
-    if (days < 0) {
-      months--;
+  // Validate the manually parsed date
+  if (
+    start.getFullYear() !== year ||
+    start.getMonth() !== month - 1 ||
+    start.getDate() !== day ||
+    start > now
+  ) {
+    return "N/A";
+  }
 
-      const previousMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+  let years = now.getFullYear() - year;
+  let months = now.getMonth() - (month - 1);
+  let days = now.getDate() - day;
 
-      days += previousMonth.getDate();
-    }
+  if (days < 0) {
+    months--;
 
-    if (months < 0) {
-      years--;
-      months += 12;
-    }
+    const previousMonth = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      0
+    );
 
-    return `${years} year${years !== 1 ? "s" : ""} ${months} month${
-      months !== 1 ? "s" : ""
-    } ${days} day${days !== 1 ? "s" : ""}`;
-  };
+    days += previousMonth.getDate();
+  }
+
+  if (months < 0) {
+    years--;
+    months += 12;
+  }
+
+  return `${years} year${years !== 1 ? "s" : ""} ${months} month${
+    months !== 1 ? "s" : ""
+  } ${days} day${days !== 1 ? "s" : ""}`;
+};
   const fetchData = async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const assetRes = await axios.get(`${API_BASE_URL}/assets/${id}`, { withCredentials: true });
+      const assetRes = await axios.get(`${API_BASE_URL}/assets/${id}`, {
+        withCredentials: true,
+      });
       const assetData = assetRes.data;
       setAsset(assetData);
       // Fetch employee information based on asset.employeeId
       if (assetData?.employeeId) {
         try {
-          const employeesRes = await axios.get(`${API_BASE_URL}/employees`, { withCredentials: true });
+          const employeesRes = await axios.get(`${API_BASE_URL}/employees`, {
+            withCredentials: true,
+          });
 
           const employees = employeesRes.data || [];
 
@@ -109,11 +154,10 @@ const AssetDetails = () => {
           console.log(assetData.vendorId);
           const vendorsRes = await axios.get(
             `${API_BASE_URL}/vendors/${assetData.vendorId}`,
-            { withCredentials: true }
+            { withCredentials: true },
           );
 
           setVendorInfo(vendorsRes.data || null);
-          
         } catch (vErr) {
           setVendorInfo(null);
         }
@@ -122,12 +166,12 @@ const AssetDetails = () => {
       }
 
       try {
-        const tasksRes = await axios.get(`${API_BASE_URL}/tasks`, { withCredentials: true });
+        const tasksRes = await axios.get(`${API_BASE_URL}/tasks`, {
+          withCredentials: true,
+        });
         const relatedTasks = (tasksRes.data || []).filter((task) => {
           if (!task) return false;
-          return (
-            false
-          );
+          return false;
         });
         setTasks(
           relatedTasks.sort(
@@ -146,34 +190,31 @@ const AssetDetails = () => {
     }
   };
   const handleAssetReleased = async () => {
-  await fetchData();
-};
+    await fetchData();
+  };
 
   const handleDelete = async () => {
-  setIsDeleting(true);
+    setIsDeleting(true);
 
-  try {
-    const response = await axios.delete(
-      `${API_BASE_URL}/assets/${id}`,
-      { withCredentials: true }
-    );
+    try {
+      const response = await axios.delete(`${API_BASE_URL}/assets/${id}`, {
+        withCredentials: true,
+      });
 
-    if (!response.data.success) {
-      alert(response.data.message);
-      return;
+      if (!response.data.success) {
+        alert(response.data.message);
+        return;
+      }
+
+      navigate("/assets");
+    } catch (err) {
+      console.error("Error deleting asset:", err);
+      alert("Failed to delete the asset. Please try again.");
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteModal(false);
     }
-
-    navigate("/assets");
-
-  } catch (err) {
-    console.error("Error deleting asset:", err);
-    alert("Failed to delete the asset. Please try again.");
-  } finally {
-    setIsDeleting(false);
-    setShowDeleteModal(false);
-  }
-};
-
+  };
 
   if (loading) {
     return (
@@ -292,7 +333,7 @@ const AssetDetails = () => {
               <p className="text-sm font-black text-amber-900">
                 {getTimeInUse(asset.purchaseDate) !== "N/A"
                   ? getTimeInUse(asset.purchaseDate)
-                  : getTimeInUse(asset.createdAt)}
+                  : "No purchase date"}
               </p>
             </div>
 
@@ -526,10 +567,9 @@ const AssetDetails = () => {
                 <p className="text-[11px] font-bold  text-indigo-700">
                   Vendor Details
                 </p>
-                
+
                 <p className="font-bold text-indigo-900 mt-1">
-                  {vendorInfo?.vendorName ||
-                    "No Vendor Assigned"}
+                  {vendorInfo?.vendorName || "No Vendor Assigned"}
                 </p>
 
                 {vendorInfo && (
