@@ -1,4 +1,11 @@
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, {
+  useEffect,
+  useState,
+  useMemo,
+  useCallback,
+  useRef,
+  useDeferredValue,
+} from "react";
 import { Link } from "react-router-dom";
 import { Plus, X } from "lucide-react";
 import AssetCard from "../components/AssetCard";
@@ -14,6 +21,18 @@ const INITIAL_FILTERS = {
   ageYears: 0,
   invalidDateOnly: false,
 };
+
+const ASSET_LIST_STATE_KEY = "ams-assets-list-state";
+
+const getSavedAssetListState = () => {
+  try {
+    const saved = sessionStorage.getItem(ASSET_LIST_STATE_KEY);
+    return saved ? JSON.parse(saved) : {};
+  } catch {
+    return {};
+  }
+};
+
 
 // Helper function to calculate asset age in full years
 const calculateAssetAgeInYears = (asset) => {
@@ -47,18 +66,28 @@ const calculateAssetAgeInYears = (asset) => {
 // ==========================================
 const filterStrategies = {
   matchesAssetInfo: (asset, query) => {
-    if (!query) return true;
-    const q = query.toLowerCase();
-    return [
+    const q = String(query ?? "")
+      .trim()
+      .toLowerCase();
+
+    if (!q) return true;
+
+    const searchableFields = [
       asset.assetCode,
       asset.equipment,
       asset.brand,
       asset.model,
       asset.serialNumber,
       asset.macAddress,
-      asset.userName,
-      asset.userCode,
-    ].some((field) => field?.toLowerCase().includes(q));
+      asset.remarks,
+      asset.employeeId?.employeeName,
+    ];
+
+    return searchableFields.some((field) =>
+      String(field ?? "")
+        .toLowerCase()
+        .includes(q),
+    );
   },
 
   matchesLocation: (asset, locations) =>
@@ -103,12 +132,28 @@ const filterStrategies = {
 // 2. CUSTOM HOOK (FACADE PATTERN)
 // ==========================================
 export const useAssets = () => {
+  const [savedListState] = useState(() =>
+    getSavedAssetListState()
+  );
+
   const [assets, setAssets] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(100);
+
+  const [filters, setFilters] = useState(() => ({
+    ...INITIAL_FILTERS,
+    ...(savedListState.filters || {}),
+  }));
+
+  const deferredFilters = useDeferredValue(filters);
+
+  const [currentPage, setCurrentPage] = useState(
+    () => Math.max(1, Number(savedListState.currentPage) || 1)
+  );
+
+  const [itemsPerPage, setItemsPerPage] = useState(
+    () => Number(savedListState.itemsPerPage) || 100
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -155,13 +200,22 @@ export const useAssets = () => {
   // Filter options
   const filterOptions = useMemo(() => {
     const sortAlphabetically = (values) =>
-      [...new Set(values)]
-        .sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: "base" }));
+      [...new Set(values)].sort((a, b) =>
+        String(a).localeCompare(String(b), undefined, { sensitivity: "base" }),
+      );
 
-    const locations = sortAlphabetically(assets.map((a) => a.location).filter(Boolean));
-    const departments = sortAlphabetically(assets.map((a) => a.department).filter(Boolean));
-    const equipments = sortAlphabetically(assets.map((a) => a.equipment).filter(Boolean));
-    const surveyStatuss = sortAlphabetically(assets.map((a) => a.surveyStatus).filter(Boolean));
+    const locations = sortAlphabetically(
+      assets.map((a) => a.location).filter(Boolean),
+    );
+    const departments = sortAlphabetically(
+      assets.map((a) => a.department).filter(Boolean),
+    );
+    const equipments = sortAlphabetically(
+      assets.map((a) => a.equipment).filter(Boolean),
+    );
+    const surveyStatuss = sortAlphabetically(
+      assets.map((a) => a.surveyStatus).filter(Boolean),
+    );
     const statuses = sortAlphabetically([
       ...assets.map((a) => a.status?.trim() || "None"),
     ]);
@@ -169,25 +223,36 @@ export const useAssets = () => {
     return { locations, departments, equipments, surveyStatuss, statuses };
   }, [assets]);
 
-  // Filter and sort
+  // Sort assets only when the original asset data changes
+  const sortedAssets = useMemo(() => {
+    return [...assets].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [assets]);
+
+  // Filter using deferred values for smoother typing
   const filteredAssets = useMemo(() => {
-    return [...assets]
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .filter(
-        (asset) =>
-          filterStrategies.matchesAssetInfo(asset, filters.assetInfo) &&
-          filterStrategies.matchesLocation(asset, filters.location) &&
-          filterStrategies.matchesDepartment(asset, filters.department) &&
-          filterStrategies.matchesEquipment(asset, filters.equipment) &&
-          filterStrategies.matchesSurveyStatus(asset, filters.surveyStatus) &&
-          filterStrategies.matchesStatus(asset, filters.status) &&
-          filterStrategies.matchesAge(
-            asset,
-            filters.ageYears,
-            filters.invalidDateOnly,
-          ),
-      );
-  }, [assets, filters]);
+    const activeFilters = deferredFilters;
+
+    return sortedAssets.filter(
+      (asset) =>
+        filterStrategies.matchesAssetInfo(asset, activeFilters.assetInfo) &&
+        filterStrategies.matchesLocation(asset, activeFilters.location) &&
+        filterStrategies.matchesDepartment(asset, activeFilters.department) &&
+        filterStrategies.matchesEquipment(asset, activeFilters.equipment) &&
+        filterStrategies.matchesSurveyStatus(
+          asset,
+          activeFilters.surveyStatus,
+        ) &&
+        filterStrategies.matchesStatus(asset, activeFilters.status) &&
+        filterStrategies.matchesAge(
+          asset,
+          activeFilters.ageYears,
+          activeFilters.invalidDateOnly,
+        ),
+    );
+  }, [sortedAssets, deferredFilters]);
 
   // Pagination
   const totalPages = Math.max(
@@ -217,6 +282,24 @@ export const useAssets = () => {
     setFilters(INITIAL_FILTERS);
     setCurrentPage(1);
   }, []);
+
+
+
+useEffect(() => {
+  try {
+    sessionStorage.setItem(
+      ASSET_LIST_STATE_KEY,
+      JSON.stringify({
+        filters,
+        currentPage,
+        itemsPerPage,
+      })
+    );
+  } catch (error) {
+    console.error("Failed to save asset list state:", error);
+  }
+}, [filters, currentPage, itemsPerPage]);
+
 
   return {
     assets: paginatedAssets,
@@ -252,9 +335,16 @@ const FILTER_LABELS = {
   status: "Status",
 };
 
-const SearchableMultiSelect = ({ label, options, value, onChange, placeholder }) => {
+const SearchableMultiSelect = ({
+  label,
+  options,
+  value,
+  onChange,
+  placeholder,
+  open,
+  onToggle,
+}) => {
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState(false);
   const selectedValues = Array.isArray(value) ? value : [];
   const visibleOptions = options.filter((option) =>
     String(option).toLowerCase().includes(search.trim().toLowerCase()),
@@ -270,10 +360,12 @@ const SearchableMultiSelect = ({ label, options, value, onChange, placeholder })
 
   return (
     <div className="relative">
-      <label className="text-xs font-semibold text-gray-600 block mb-1">{label}</label>
+      <label className="text-xs font-semibold text-gray-600 block mb-1">
+        {label}
+      </label>
       <button
         type="button"
-        onClick={() => setOpen((previous) => !previous)}
+        onClick={onToggle}
         className="w-full min-h-[38px] border border-gray-300 rounded-lg px-3 py-2 text-sm text-left bg-white flex items-center justify-between gap-2 outline-none focus:ring-2 focus:ring-indigo-400"
       >
         <span className="truncate">
@@ -350,15 +442,21 @@ const ActiveFilterBadges = ({ filters, onFilterChange }) => {
   const hasAgeFilter = Boolean(filters.ageYears);
   const hasInvalidDateFilter = Boolean(filters.invalidDateOnly);
 
-  if (!activeEntries.length && !hasAgeFilter && !hasInvalidDateFilter) return null;
+  if (!activeEntries.length && !hasAgeFilter && !hasInvalidDateFilter)
+    return null;
 
   return (
     <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-indigo-200/60">
-      <span className="text-xs font-semibold text-slate-500">Active Filters:</span>
+      <span className="text-xs font-semibold text-slate-500">
+        Active Filters:
+      </span>
       {hasAgeFilter && !hasInvalidDateFilter && (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
           <strong>Min Age:</strong> {filters.ageYears}+ yrs
-          <button onClick={() => onFilterChange("ageYears", "")} className="ml-1 hover:text-indigo-900">
+          <button
+            onClick={() => onFilterChange("ageYears", "")}
+            className="ml-1 hover:text-indigo-900"
+          >
             <X size={12} />
           </button>
         </span>
@@ -366,7 +464,10 @@ const ActiveFilterBadges = ({ filters, onFilterChange }) => {
       {hasInvalidDateFilter && (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
           <strong>Date Status:</strong> Invalid / Missing Date
-          <button onClick={() => onFilterChange("invalidDateOnly", false)} className="ml-1 hover:text-rose-900">
+          <button
+            onClick={() => onFilterChange("invalidDateOnly", false)}
+            className="ml-1 hover:text-rose-900"
+          >
             <X size={12} />
           </button>
         </span>
@@ -383,7 +484,9 @@ const ActiveFilterBadges = ({ filters, onFilterChange }) => {
               onClick={() =>
                 onFilterChange(
                   key,
-                  Array.isArray(value) ? value.filter((selected) => selected !== item) : "",
+                  Array.isArray(value)
+                    ? value.filter((selected) => selected !== item)
+                    : "",
                 )
               }
               className="hover:text-indigo-900"
@@ -398,101 +501,150 @@ const ActiveFilterBadges = ({ filters, onFilterChange }) => {
   );
 };
 
-const AssetFilterBar = ({ filters, filterOptions, onFilterChange, onReset }) => (
-  <div className="mb-2">
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 items-end">
-      <div className="lg:col-span-2">
-        <label className="text-xs font-semibold text-gray-600 block mb-1">
-          Search Code, Name, User Code, Serial...
-        </label>
-        <input
-          type="text"
-          placeholder="Type here"
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
-          value={filters.assetInfo}
-          onChange={(e) => onFilterChange("assetInfo", e.target.value)}
-        />
-      </div>
+const AssetFilterBar = ({
+  filters,
+  filterOptions,
+  onFilterChange,
+  onReset,
+}) => {
+  const [openDropdown, setOpenDropdown] = useState(null);
+  const filterBarRef = useRef(null);
 
-      <SearchableMultiSelect
-        label="Equipment"
-        options={filterOptions.equipments}
-        value={filters.equipment}
-        onChange={(value) => onFilterChange("equipment", value)}
-        placeholder="All Equipment"
-      />
-      <SearchableMultiSelect
-        label="Location"
-        options={filterOptions.locations}
-        value={filters.location}
-        onChange={(value) => onFilterChange("location", value)}
-        placeholder="All Locations"
-      />
-      <SearchableMultiSelect
-        label="Department"
-        options={filterOptions.departments}
-        value={filters.department}
-        onChange={(value) => onFilterChange("department", value)}
-        placeholder="All Departments"
-      />
+  const toggleDropdown = (name) => {
+    setOpenDropdown((previous) => (previous === name ? null : name));
+  };
 
-      <div>
-        <label className="text-xs font-semibold text-gray-600 block mb-1">Min Age (Years)</label>
-        <div className="relative flex items-center">
-          <input
-            type="number"
-            min="0"
-            placeholder="Years"
-            disabled={filters.invalidDateOnly}
-            className="w-full border border-gray-300 rounded-lg pl-3 pr-20 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white disabled:bg-gray-100 disabled:text-gray-400"
-            value={filters.ageYears}
-            onChange={(e) => onFilterChange("ageYears", e.target.value)}
-          />
-          <label
-            className={`absolute right-1 px-2 py-1 rounded text-[10px] font-semibold cursor-pointer select-none transition ${
-              filters.invalidDateOnly
-                ? "bg-rose-100 text-rose-700 border border-rose-300"
-                : "bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-300"
-            }`}
-          >
-            <input
-              type="checkbox"
-              className="sr-only"
-              checked={filters.invalidDateOnly}
-              onChange={(e) => onFilterChange("invalidDateOnly", e.target.checked)}
-            />
-            Invalid Date
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        filterBarRef.current &&
+        !filterBarRef.current.contains(event.target)
+      ) {
+        setOpenDropdown(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  return (
+    <div ref={filterBarRef} className="mb-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 items-end">
+        <div className="lg:col-span-2">
+          <label className="text-xs font-semibold text-gray-600 block mb-1">
+            Search <b>Asset-Code</b>, <b>Employee Name</b>, <b>Remarks</b>, Brand, etc.
           </label>
+          <input
+            type="text"
+            placeholder="Type here"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
+            value={filters.assetInfo}
+            onChange={(e) => onFilterChange("assetInfo", e.target.value)}
+          />
+        </div>
+
+        <SearchableMultiSelect
+          label="Equipment"
+          options={filterOptions.equipments}
+          value={filters.equipment}
+          onChange={(value) => onFilterChange("equipment", value)}
+          placeholder="All Equipment"
+          open={openDropdown === "equipment"}
+          onToggle={() => toggleDropdown("equipment")}
+        />
+
+        <SearchableMultiSelect
+          label="Location"
+          options={filterOptions.locations}
+          value={filters.location}
+          onChange={(value) => onFilterChange("location", value)}
+          placeholder="All Locations"
+          open={openDropdown === "location"}
+          onToggle={() => toggleDropdown("location")}
+        />
+
+        <SearchableMultiSelect
+          label="Department"
+          options={filterOptions.departments}
+          value={filters.department}
+          onChange={(value) => onFilterChange("department", value)}
+          placeholder="All Departments"
+          open={openDropdown === "department"}
+          onToggle={() => toggleDropdown("department")}
+        />
+
+        <div>
+          <label className="text-xs font-semibold text-gray-600 block mb-1">
+            Min Age (Years)
+          </label>
+          <div className="relative flex items-center">
+            <input
+              type="number"
+              min="0"
+              placeholder="Years"
+              disabled={filters.invalidDateOnly}
+              className="w-full border border-gray-300 rounded-lg pl-3 pr-20 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400 bg-white disabled:bg-gray-100 disabled:text-gray-400"
+              value={filters.ageYears}
+              onChange={(e) => onFilterChange("ageYears", e.target.value)}
+            />
+            <label
+              className={`absolute right-1 px-2 py-1 rounded text-[10px] font-semibold cursor-pointer select-none transition ${
+                filters.invalidDateOnly
+                  ? "bg-rose-100 text-rose-700 border border-rose-300"
+                  : "bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-300"
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={filters.invalidDateOnly}
+                onChange={(e) =>
+                  onFilterChange("invalidDateOnly", e.target.checked)
+                }
+              />
+              Invalid Date
+            </label>
+          </div>
+        </div>
+
+        <SearchableMultiSelect
+          label="Survey Report"
+          options={filterOptions.surveyStatuss}
+          value={filters.surveyStatus}
+          onChange={(value) => onFilterChange("surveyStatus", value)}
+          placeholder="All Surveys"
+          open={openDropdown === "surveyStatus"}
+          onToggle={() => toggleDropdown("surveyStatus")}
+        />
+
+        <SearchableMultiSelect
+          label="Status"
+          options={filterOptions.statuses}
+          value={filters.status}
+          onChange={(value) => onFilterChange("status", value)}
+          placeholder="All Statuses"
+          open={openDropdown === "status"}
+          onToggle={() => toggleDropdown("status")}
+        />
+
+        <div>
+          <button
+            onClick={onReset}
+            className="w-full h-[38px] text-xs font-bold text-red-700 border border-red-700 rounded-lg hover:bg-red-300 transition"
+          >
+            Reset
+          </button>
         </div>
       </div>
 
-      <SearchableMultiSelect
-        label="Survey Report"
-        options={filterOptions.surveyStatuss}
-        value={filters.surveyStatus}
-        onChange={(value) => onFilterChange("surveyStatus", value)}
-        placeholder="All Surveys"
-      />
-      <SearchableMultiSelect
-        label="Status"
-        options={filterOptions.statuses}
-        value={filters.status}
-        onChange={(value) => onFilterChange("status", value)}
-        placeholder="All Statuses"
-      />
-
-      <div>
-        <button
-          onClick={onReset}
-          className="w-full h-[38px] text-xs font-bold text-red-700 border border-red-700 rounded-lg hover:bg-red-300 transition"
-        >
-          Reset
-        </button>
-      </div>
+      <ActiveFilterBadges filters={filters} onFilterChange={onFilterChange} />
     </div>
-    <ActiveFilterBadges filters={filters} onFilterChange={onFilterChange} />
-  </div>
-);
+  );
+};
 
 const AssetGrid = ({ assets, loading }) => {
   if (loading) {
@@ -525,8 +677,30 @@ const Pagination = ({
 }) => {
   if (totalPages <= 1 && !itemsPerPage) return null;
 
+  // Show a limited number of page buttons
+  const getVisiblePages = () => {
+    const maxVisible = 5;
+    let start = Math.max(1, currentPage - 2);
+    let end = Math.min(totalPages, start + maxVisible - 1);
+
+    if (end - start + 1 < maxVisible) {
+      start = Math.max(1, end - maxVisible + 1);
+    }
+
+    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+  };
+
+  const visiblePages = getVisiblePages();
+
+  const buttonBase =
+    "flex items-center justify-center min-w-9 h-9 px-3 rounded-lg border text-sm font-semibold transition-all duration-200";
+
+  const normalButton = `${buttonBase} bg-white text-slate-600 border-slate-300 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-400 hover:shadow-sm active:scale-95`;
+
+  const disabledButton = `${buttonBase} bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed`;
+
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-5 my-4 px-4 py-3 bg-white border border-indigo-500 rounded-xl shadow-sm">
+    <div className="flex flex-col lg:flex-row items-center justify-between gap-4 my-4 px-4 py-4 bg-white border border-indigo-200 rounded-xl shadow-sm">
       {/* Items Per Page */}
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold text-slate-600">Show</span>
@@ -537,59 +711,109 @@ const Pagination = ({
             onItemsPerPageChange(Number(e.target.value));
             onPageChange(1);
           }}
-          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 cursor-pointer"
         >
-          <option value={10}>1 - 10</option>
-          <option value={50}>1 - 50</option>
-          <option value={100}>1 - 100</option>
-          <option value={150}>1 - 150</option>
-          <option value={200}>1 - 200</option>
-          <option value={500}>1 - 500</option>
+          <option value={10}>10</option>
+          <option value={50}>50</option>
+          <option value={100}>100</option>
+          <option value={150}>150</option>
+          <option value={200}>200</option>
+          <option value={500}>500</option>
         </select>
+
         <span className="text-sm text-slate-500">per page</span>
       </div>
 
       {/* Page Navigation */}
       {totalPages > 1 && (
-        <div className="flex flex-wrap items-center gap-1 max-w-full min-w-0">
-          {/* Previous */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {/* First */}
           <button
-            onClick={() => onPageChange(currentPage - 1)}
+            type="button"
+            onClick={() => onPageChange(1)}
             disabled={currentPage === 1}
-            className="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+            title="First page"
+            aria-label="First page"
+            className={currentPage === 1 ? disabledButton : normalButton}
           >
-            ←
+            «
           </button>
 
-          {/* Page Numbers */}
-          {Array.from({ length: totalPages }, (_, i) => {
-            const pageNumber = i + 1;
+          {/* Previous */}
+          <button
+            type="button"
+            onClick={() => onPageChange(currentPage - 1)}
+            disabled={currentPage === 1}
+            title="Previous page"
+            aria-label="Previous page"
+            className={currentPage === 1 ? disabledButton : normalButton}
+          >
+            ‹
+          </button>
 
-            return (
-              <button
-                key={pageNumber}
-                onClick={() => onPageChange(pageNumber)}
-                className={`shrink-0 min-w-[36px] px-3 py-1.5 rounded-lg text-sm font-bold border transition ${
-                  currentPage === pageNumber
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                    : "bg-white text-slate-600 border-slate-300 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300"
-                }`}
-              >
-                {pageNumber}
-              </button>
-            );
-          })}
+          {/* Leading ellipsis */}
+          {visiblePages[0] > 1 && (
+            <span className="px-1 text-slate-400">...</span>
+          )}
+
+          {/* Page Numbers */}
+          {visiblePages.map((pageNumber) => (
+            <button
+              key={pageNumber}
+              type="button"
+              onClick={() => onPageChange(pageNumber)}
+              aria-label={`Page ${pageNumber}`}
+              aria-current={currentPage === pageNumber ? "page" : undefined}
+              className={
+                currentPage === pageNumber
+                  ? `${buttonBase} bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-200 scale-105`
+                  : normalButton
+              }
+            >
+              {pageNumber}
+            </button>
+          ))}
+
+          {/* Trailing ellipsis */}
+          {visiblePages[visiblePages.length - 1] < totalPages && (
+            <span className="px-1 text-slate-400">...</span>
+          )}
 
           {/* Next */}
           <button
+            type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+            title="Next page"
+            aria-label="Next page"
+            className={
+              currentPage === totalPages ? disabledButton : normalButton
+            }
           >
-            →
+            ›
+          </button>
+
+          {/* Last */}
+          <button
+            type="button"
+            onClick={() => onPageChange(totalPages)}
+            disabled={currentPage === totalPages}
+            title="Last page"
+            aria-label="Last page"
+            className={
+              currentPage === totalPages ? disabledButton : normalButton
+            }
+          >
+            »
           </button>
         </div>
       )}
+
+      {/* Current Page Info */}
+      <div className="text-sm text-slate-500">
+        Page <span className="font-bold text-indigo-600">{currentPage}</span> of{" "}
+        <span className="font-bold text-slate-700">{totalPages}</span>
+      </div>
     </div>
   );
 };

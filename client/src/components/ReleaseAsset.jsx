@@ -62,8 +62,8 @@ const ReleaseAsset = ({ employee, asset, onReleased }) => {
 
     try {
       const employeeName = employee?.employeeName || employee?.name || "";
-      const receivedDate = asset?.receivedDate || "";
-      const releaseDate = new Date().toISOString();
+      const receivedDate = asset?.receivedDate?.slice(0, 10) || "";
+      const releaseDate = new Date().toISOString().slice(0, 10); // Format: YYYY-MM-DD
 
       // Create Old User Object with Release Note
       const oldUser = {
@@ -309,7 +309,7 @@ const ReleaseAsset = ({ employee, asset, onReleased }) => {
                   <span className="text-xs text-gray-500">Received Date</span>
                   <span className="text-sm font-medium text-gray-900">
                     {asset?.receivedDate
-                      ? new Date(asset.receivedDate).toLocaleDateString()
+                      ? new Date(asset.receivedDate).toLocaleDateString().at(0, 10)
                       : "N/A"}
                   </span>
                 </div>

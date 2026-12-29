@@ -27,27 +27,28 @@ export const importAssetsEmployeesVendors = async (req, res) => {
   let vendorsExisting = 0;
   let assetsCreated = 0;
 
-  
-
   try {
     for (let i = 0; i < rows.length; i++) {
       const store = {
-        employeeId:null,
+        employeeId: null,
         vendorId: null,
       };
       const row = rows[i];
 
       //Employee Handling
       if (row["employeeName"] != "") {
-        const oldEmployee = await Employee.findOne({
-          employeeId: row["employeeId"] || "",
-          employeeName: row["employeeName"] || "",
-          company: row["company"] || "",
-          location: row["location"] || "",
-          department: row["department"] || "",
-          floor: row["floor"] || "",
-          room: row["room"] || "",
-        });
+        const normalize = (value) => (value || "").trim().toLowerCase();
+
+        const employees = await Employee.find();
+
+        const oldEmployee = employees.find(
+          (emp) =>
+            normalize(emp.employeeId) === normalize(row["employeeId"]) &&
+            normalize(emp.employeeName) === normalize(row["employeeName"]) &&
+            normalize(emp.company) === normalize(row["company"]) &&
+            normalize(emp.location) === normalize(row["location"]) &&
+            normalize(emp.department) === normalize(row["department"]),
+        );
 
         if (!oldEmployee) {
           const newEmployeeData = {
@@ -74,10 +75,15 @@ export const importAssetsEmployeesVendors = async (req, res) => {
       //Vendor Handling
 
       if (row["vendorName"] != "") {
-        const oldVendor = await Vendor.findOne({
-          vendorName: row["vendorName"] || "",
-          contactPerson: row["contactPerson"] || "",
-        });
+        const normalize = (value) => (value || "").trim().toLowerCase();
+
+        const vendors = await Vendor.find();
+
+        const oldVendor = vendors.find(
+          (vendor) =>
+            normalize(vendor.vendorName) === normalize(row["vendorName"]) &&
+            normalize(vendor.contactPerson) === normalize(row["contactPerson"]),
+        );
 
         if (!oldVendor) {
           const newVendorData = {
@@ -133,7 +139,33 @@ export const importAssetsEmployeesVendors = async (req, res) => {
         employeeId: store.employeeId,
         vendorId: store.vendorId,
       };
-      if (newAssetData.equipment.trim() === "" && newAssetData.company.trim() === "") {
+
+      // Convert purchaseDate, receivedDate, warrantyStart, warrantyEnd
+      // from DD-MM-YYYY to ISO date format (YYYY-MM-DD)
+
+      const dateFields = [
+        "purchaseDate",
+        "receivedDate",
+        "warrantyStart",
+        "warrantyEnd",
+      ];
+
+      dateFields.forEach((field) => {
+        if (newAssetData[field]) {
+          const [day, month, year] = newAssetData[field].split(/[-/\\]/);
+
+          newAssetData[field] = new Date(
+            Date.UTC(Number(year), Number(month) - 1, Number(day)),
+          )
+            .toISOString()
+            .split("T")[0];
+        }
+      });
+
+      if (
+        newAssetData.equipment.trim() === "" &&
+        newAssetData.company.trim() === ""
+      ) {
         continue; // Skip this row if both assetCode and equipment are empty
       }
 

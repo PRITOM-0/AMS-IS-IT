@@ -1,4 +1,3 @@
-
 import { Link } from "react-router-dom";
 import { UserRoundCheck } from "lucide-react";
 
@@ -59,6 +58,7 @@ const AssetCard = ({ asset }) => {
     userName,
     userCode,
     purchaseDate,
+    remarks,
   } = asset;
 
   // Status badge colors
@@ -127,42 +127,41 @@ const AssetCard = ({ asset }) => {
   return (
     <Link
       to={`/assets/${_id}`}
-      className={`block min-w-0 rounded-[24px] border border-t-4 ${cardBg} p-5 text-slate-800 shadow-[0_20px_45px_-25px_rgba(15,23,42,0.20)] backdrop-blur-sm transition-all duration-200 hover:border-indigo-400 hover:shadow-[0_25px_50px_-20px_rgba(79,70,229,0.25)]`}
+      className={`block min-w-0 rounded-xl border border-t-[3px] ${cardBg} p-2.5 leading-tight text-slate-800 shadow-sm transition-all duration-200 hover:border-indigo-400 hover:shadow-md`}
     >
       {/* Equipment and status */}
-      <div className="mb-3 flex min-w-0 items-start justify-between gap-2">
+      <div className="mb-1 flex min-w-0 items-center justify-between gap-1">
         <h2
-          className="min-w-0 flex-1 truncate text-md font-bold leading-snug tracking-tight text-slate-900"
+          className="min-w-0 flex-1 truncate text-xs font-bold text-slate-900"
           title={equipment}
         >
           {equipment || "Unknown Equipment"}
         </h2>
 
         <span
-          className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeStyle}`}
+          className={`inline-flex shrink-0 items-center rounded-full border px-1.5 text-[9px] font-semibold leading-4 ${badgeStyle}`}
         >
           {status || "Unknown"}
         </span>
       </div>
 
-      {/* Asset code */}
-      <div className="mb-3 flex min-w-0 items-center gap-2">
-        <span className="shrink-0 text-[11px] font-bold uppercase tracking-widest text-slate-400">
-          Code:
-        </span>
+      {/* Asset code and life category */}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="shrink-0 text-[9px] font-semibold text-slate-400">
+            Code:
+          </span>
+
+          <span
+            className="min-w-0 truncate rounded border border-indigo-200 bg-white/70 px-1 font-mono text-[10px] font-bold text-indigo-600"
+            title={assetCode}
+          >
+            {assetCode || "N/A"}
+          </span>
+        </div>
 
         <span
-          className="min-w-0 truncate rounded-lg border border-indigo-200 bg-white/70 px-2 py-0.5 font-mono text-xs font-bold text-indigo-600"
-          title={assetCode}
-        >
-          {assetCode || "N/A"}
-        </span>
-      </div>
-
-      {/* Life category */}
-      <div className="">
-        <span
-          className={`inline-flex rounded-full border px-1 py-1 text-[9px] font-semibold ${
+          className={`inline-flex rounded-full border px-1.5 py-px text-[9px] font-semibold ${
             lifeCategory === "Has Life"
               ? "border-emerald-200 bg-emerald-100/70 text-emerald-800"
               : lifeCategory === "Warranty Expired"
@@ -172,109 +171,97 @@ const AssetCard = ({ asset }) => {
               : "border-sky-200 bg-sky-100/70 text-sky-800"
           }`}
         >
-          {lifeCategory}<span className="ml-1 text-[9px] font-normal text-slate-500">
+          {lifeCategory}<span className="ml-1 font-normal text-slate-500">
 
             {purchaseDate}
           </span>
         </span>
-        
       </div>
 
       {/* Equipment details */}
       {(brand || model || serialNumber || macAddress) && (
-        <>
-          <hr className="my-3 border-slate-300/80" />
+        <div className="mt-1.5 grid grid-cols-2 gap-x-2 border-t border-slate-300/70 pt-1 text-[10px] text-slate-600">
+          {brand && (
+            <p className="min-w-0 truncate" title={brand}>
+              <strong className="font-semibold text-slate-400">
+                Brand:
+              </strong>{" "}
+              {brand}
+            </p>
+          )}
 
-          <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
-            {brand && (
-              <p className="min-w-0 truncate" title={brand}>
-                <strong className="font-semibold text-slate-700">
-                  Brand:
-                </strong>
-                <br />
-                {brand}
-              </p>
-            )}
-
-            {model && (
-              <p className="min-w-0 truncate" title={model}>
-                <strong className="font-semibold text-slate-700">
-                  Model:
-                </strong>
-                <br />
-                {model}
-              </p>
-            )}
-          </div>
-        </>
+          {model && (
+            <p className="min-w-0 truncate" title={model}>
+              <strong className="font-semibold text-slate-400">
+                Model:
+              </strong>{" "}
+              {model}
+            </p>
+          )}
+        </div>
       )}
 
       {/* Location details */}
       {(location || department || floor || room) && (
-        <div className="mt-3 min-w-0">
-          <span className="mb-1 block text-[11px] font-bold uppercase tracking-widest text-slate-400">
-            Location
-          </span>
+        <div className="mt-1.5 grid min-w-0 grid-cols-2 gap-x-2 gap-y-0.5 border-t border-slate-300/70 pt-1 text-[10px] text-slate-600">
+          {location && (
+            <p
+              className="truncate font-medium text-slate-700"
+              title={location}
+            >
+              {location}
+            </p>
+          )}
+          {floor && (
+            <p className="truncate text-slate-500" title={floor}>
+              {floor}
+            </p>
+          )}
 
-          <hr className="mb-2 border-slate-300/80" />
+          {department && (
+            <p
+              className="truncate font-medium text-slate-700"
+              title={department}
+            >
+              {department}
+            </p>
+          )}
 
-          <div className="grid grid-cols-2 gap-1 text-xs text-slate-600">
-            {location && (
-              <p
-                className="truncate font-medium text-slate-700"
-                title={location}
-              >
-                {location}
-              </p>
-            )}
-            {floor && (
-              <p className="truncate text-slate-500" title={floor}>
-                {floor}
-              </p>
-            )}
-
-            {department && (
-              <p
-                className="truncate font-medium text-slate-700"
-                title={department}
-              >
-                {department}
-              </p>
-            )}
-
-            
-
-            {room && (
-              <p className="truncate text-slate-500" title={room}>
-                {room}
-              </p>
-            )}
-          </div>
+          {room && (
+            <p className="truncate text-slate-500" title={room}>
+              {room}
+            </p>
+          )}
         </div>
       )}
 
       {/* Assigned user */}
       {employeeId && (
-        <div className="mt-3 min-w-0">
-          <span className="mb-1 block text-[11px] font-bold uppercase tracking-widest text-slate-400">
-            Assigned To
+        <div className="mt-1.5 flex min-w-0 items-center gap-1 border-t border-slate-300/70 pt-1 text-[10px] text-slate-700">
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-indigo-100/70 text-indigo-600">
+            <UserRoundCheck size={11} strokeWidth={2.5} />
           </span>
 
-          <hr className="mb-2 border-slate-300/80" />
-
-          <div className="flex min-w-0 items-center space-x-2 text-xs font-medium text-slate-700">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100/70 text-indigo-600">
-              <UserRoundCheck size={17} strokeWidth={2.5} />
-            </span>
-
-            <span
-              className="min-w-0 truncate font-bold"
-              title={`${userName}${userCode ? ` - ${userCode}` : ""}`}
-            >
-              {employeeId?.employeeName || userName || "Unknown User"}
-            </span>
-          </div>
+          <span
+            className="min-w-0 truncate font-bold"
+            title={employeeId?.employeeName}
+          >
+            {employeeId?.employeeName}
+          </span>
         </div>
+      )}
+
+      {/* Remarks */}
+      {remarks && (
+        <p
+          className="mt-1.5 line-clamp-2 break-words border-t border-slate-300/70 pt-1 text-[10px] text-slate-600"
+          title={remarks}
+        >
+          <strong className="font-semibold text-slate-400">
+            Remarks:
+          </strong>{" "}
+          {remarks}
+        </p>
       )}
     </Link>
   );

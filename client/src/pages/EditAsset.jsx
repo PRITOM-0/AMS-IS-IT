@@ -98,8 +98,32 @@ const EditAsset = () => {
     address: "",
   });
 
+  const formatDate = (date) => {
+    if (!date) return "N/A";
+
+    return new Date(date)
+      .toISOString()
+      .split("T")[0]
+      .split("-")
+      .reverse()
+      .join("-");
+  };
+  const reformatDate = (date) => {
+    if (!date) return "";
+
+    const parts = date.split("-");
+    if (parts.length !== 3) return date;
+
+    const [day, month, year] = parts;
+
+    return new Date(
+      Date.UTC(Number(year), Number(month) - 1, Number(day)),
+    ).toISOString();
+  };
+
   // Search filter for vendors
   const [vendorSearch, setVendorSearch] = useState("");
+  const [showVendorDropdown, setShowVendorDropdown] = useState(false);
 
   useEffect(() => {
     fetchInitialData();
@@ -187,7 +211,6 @@ const EditAsset = () => {
 
       setVendors(vendorList);
       setUsers(userList);
-      
 
       // 4. Set Form & Pre-fill Vendor Search
       if (targetAsset) {
@@ -251,6 +274,7 @@ const EditAsset = () => {
         ...prev,
         equipment: value,
         assetCode: pattern || "",
+        purchaseDate: reformatDate(formData.purchaseDate),
       }));
 
       return;
@@ -346,9 +370,8 @@ const EditAsset = () => {
       setSubmitting(true);
 
       await axios.put(`${API_BASE_URL}/assets/${id}`, formData, {
-        withCredentials: true
+        withCredentials: true,
       });
-      
 
       setShowConfirmModal(false);
 
@@ -396,12 +419,16 @@ const EditAsset = () => {
         };
 
         // Save both equipment and validation map
-        await axios.patch(`${API_BASE_URL}/list`, {
-          equipment: updatedCategoryList,
-          validateEquipments: [updatedValidateMap],
-        }, {
-          withCredentials: true
-        });
+        await axios.patch(
+          `${API_BASE_URL}/list`,
+          {
+            equipment: updatedCategoryList,
+            validateEquipments: [updatedValidateMap],
+          },
+          {
+            withCredentials: true,
+          },
+        );
 
         // Update local equipment list
         setlist((prev) => ({
@@ -471,20 +498,19 @@ const EditAsset = () => {
 
     if (!newVendor.vendorName.trim()) return;
 
-  
     const vendorObject = {
       ...newVendor,
     };
 
     try {
       await axios.post(`${API_BASE_URL}/vendors`, vendorObject, {
-        withCredentials: true
+        withCredentials: true,
       });
 
       setVendors((prev) => [...prev, vendorObject]);
 
       setFormData((prev) => ({
-        ...prev
+        ...prev,
       }));
 
       setVendorSearch(vendorObject.vendorName);
@@ -504,7 +530,7 @@ const EditAsset = () => {
       setVendors((prev) => [...prev, vendorObject]);
 
       setFormData((prev) => ({
-        ...prev
+        ...prev,
       }));
 
       setVendorSearch(vendorObject.vendorName);
@@ -690,29 +716,14 @@ const EditAsset = () => {
                   Brand <span className="text-red-600">*</span>
                 </label>
 
-                <div className="flex items-center gap-2">
-                  <select
+                <div>
+                  <input
+                    type="text"
                     name="brand"
                     value={formData.brand}
                     onChange={handleChange}
                     className="w-full bg-slate-50 border border-slate-900 rounded-lg p-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  >
-                    <option value="">Select Brand</option>
-
-                    {list.brand.map((item, i) => (
-                      <option key={i} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveListModal("brand")}
-                    className="bg-indigo-600 text-white border border-slate-900 p-2 rounded-lg font-bold shadow-xl hover:bg-indigo-700"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
+                  />
                 </div>
               </div>
 
@@ -972,7 +983,7 @@ const EditAsset = () => {
                   type="text"
                   name="purchaseDate"
                   placeholder="DD-MM-YYYY"
-                  value={formData.purchaseDate}
+                  value={formatDate(formData.purchaseDate)}
                   onChange={handleChange}
                   className="w-full bg-slate-50 border border-slate-900 rounded-lg p-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 />
@@ -987,7 +998,6 @@ const EditAsset = () => {
                 <input
                   type="number"
                   name="purchasePrice"
-                  
                   value={formData.purchasePrice}
                   onChange={handleChange}
                   className="w-full bg-slate-50 border border-slate-900 rounded-lg p-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-600"
@@ -1089,37 +1099,59 @@ const EditAsset = () => {
                       value={vendorSearch}
                       onChange={(e) => {
                         setVendorSearch(e.target.value);
-                        
+                        setShowVendorDropdown(true);
+
+                        // Clear the selected vendor when the search text changes
+                        setFormData((prev) => ({
+                          ...prev,
+                          vendorId: "",
+                        }));
+                      }}
+                      onFocus={() => {
+                        // Only show suggestions when the user starts typing
+                        if (vendorSearch.trim()) {
+                          setShowVendorDropdown(true);
+                        }
+                      }}
+                      onBlur={() => {
+                        // Delay closing so a clicked vendor can be selected
+                        setTimeout(() => {
+                          setShowVendorDropdown(false);
+                        }, 150);
                       }}
                       className="w-full bg-slate-50 border border-slate-900 rounded-lg p-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-600"
                     />
 
-                    {vendorSearch && filteredVendors.length > 0 && (
-                      <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-900 rounded-lg max-h-40 overflow-y-auto z-20 shadow-lg">
-                        {filteredVendors.map((v) => (
-                          <div
-                            key={v._id}
-                            onClick={() => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                vendorId: v._id,
-                              }));
+                    {showVendorDropdown &&
+                      vendorSearch.trim() &&
+                      filteredVendors.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-900 rounded-lg max-h-40 overflow-y-auto z-20 shadow-lg">
+                          {filteredVendors.map((v) => (
+                            <div
+                              key={v._id}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  vendorId: v._id,
+                                }));
 
-                              setVendorSearch(v.vendorName);
-                            }}
-                            className="p-2 hover:bg-indigo-50 cursor-pointer text-xs font-bold border-b border-slate-100 last:border-none"
-                          >
-                            <p className="text-slate-900">{v.vendorName}</p>
+                                setVendorSearch(v.vendorName);
+                                setShowVendorDropdown(false);
+                              }}
+                              className="p-2 hover:bg-indigo-50 cursor-pointer text-xs font-bold border-b border-slate-100 last:border-none"
+                            >
+                              <p className="text-slate-900">{v.vendorName}</p>
 
-                            {v.contactPerson && (
-                              <p className="text-slate-500 text-[10px]">
-                                Contact: {v.contactPerson}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                              {v.contactPerson && (
+                                <p className="text-slate-500 text-[10px]">
+                                  Contact: {v.contactPerson}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                   </div>
 
                   <button

@@ -6,9 +6,21 @@ import { createLog } from "./logsController.js";
 // GET /api/employees
 export const getEmployees = async (req, res) => {
   try {
-    const employees = await Employee.find().sort({
+    let employees = await Employee.find().sort({
       createdAt: -1
     });
+    
+    if (
+      req.user.role?.toLowerCase() !== "admin" &&
+      !req.user.locations?.some((l) => l.toLowerCase() === "all")
+    ) {
+      
+      employees = employees.filter((employee) =>
+        req.user.locations
+          .map((l) => l.toLowerCase())
+          .includes(employee.location?.toLowerCase()),
+      );
+    }
 
     res.status(200).json(employees);
   } catch (error) {

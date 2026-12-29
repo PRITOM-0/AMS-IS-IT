@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { API_BASE_URL } from "../env";
 import ReleaseAsset from "../components/ReleaseAsset";
+import AssignAsset from "../components/AssignAsset";
 
 const AssetDetails = () => {
   const { id } = useParams();
@@ -34,89 +35,70 @@ const AssetDetails = () => {
     fetchData();
   }, [id]);
 
+  const handleAssetAssigned = ({ asset: updatedAsset, employee }) => {
+  setAsset(updatedAsset);
+  setEmployeeInfo(employee);
+};
+
   const formatDate = (date) => {
     if (!date) return "N/A";
 
-    const months = [
-      "January",
-      "February",
-      "March",
-      "April",
-      "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December",
-    ];
-
-    const match = String(date)
-      .trim()
-      .match(/^(\d{1,2})[-/\\](\d{1,2})[-/\\](\d{4})$/);
-
-    if (!match) return "N/A";
-
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = match[3];
-
-    if (month < 1 || month > 12 || day < 1 || day > 31) {
-      return "N/A";
-    }
-
-    return `${day} ${months[month - 1]} ${year}`;
+    return new Date(date)
+      .toISOString()
+      .split("T")[0]
+      .split("-")
+      .reverse()
+      .join("-");
   };
 
   const getTimeInUse = (date) => {
-  if (!date) return "N/A";
+    if (!date) return "N/A";
 
-  const match = String(date).trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
-  if (!match) return "N/A";
+    const match = String(date)
+      .trim()
+      .match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
 
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const year = Number(match[3]);
+    if (!match) return "N/A";
 
-  const start = new Date(year, month - 1, day);
-  const now = new Date();
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
 
-  // Validate the manually parsed date
-  if (
-    start.getFullYear() !== year ||
-    start.getMonth() !== month - 1 ||
-    start.getDate() !== day ||
-    start > now
-  ) {
-    return "N/A";
-  }
+    const start = new Date(year, month - 1, day);
+    const now = new Date();
 
-  let years = now.getFullYear() - year;
-  let months = now.getMonth() - (month - 1);
-  let days = now.getDate() - day;
+    // Validate the parsed date
+    if (
+      start.getFullYear() !== year ||
+      start.getMonth() !== month - 1 ||
+      start.getDate() !== day ||
+      start > now
+    ) {
+      return "N/A";
+    }
 
-  if (days < 0) {
-    months--;
+    let years = now.getFullYear() - year;
+    let months = now.getMonth() - (month - 1);
+    let days = now.getDate() - day;
 
-    const previousMonth = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      0
-    );
+    if (days < 0) {
+      months--;
 
-    days += previousMonth.getDate();
-  }
+      const previousMonth = new Date(now.getFullYear(), now.getMonth(), 0);
 
-  if (months < 0) {
-    years--;
-    months += 12;
-  }
+      days += previousMonth.getDate();
+    }
 
-  return `${years} year${years !== 1 ? "s" : ""} ${months} month${
-    months !== 1 ? "s" : ""
-  } ${days} day${days !== 1 ? "s" : ""}`;
-};
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+
+    return `${years} year${years !== 1 ? "s" : ""} ${
+      months
+    } month${months !== 1 ? "s" : ""} ${days} day${days !== 1 ? "s" : ""}`;
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -151,7 +133,6 @@ const AssetDetails = () => {
       }
       if (assetData?.vendorId) {
         try {
-          console.log(assetData.vendorId);
           const vendorsRes = await axios.get(
             `${API_BASE_URL}/vendors/${assetData.vendorId}`,
             { withCredentials: true },
@@ -274,7 +255,7 @@ const AssetDetails = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-900 shadow-xl">
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => navigate("/assets")}
             className="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-900 px-4 py-2 rounded-lg font-bold transition text-sm shadow-xl w-fit"
           >
             <ArrowLeft className="w-4 h-4" /> Back
@@ -437,6 +418,14 @@ const AssetDetails = () => {
                   </p>
                   <p className="font-bold text-slate-900 whitespace-pre-wrap">
                     {asset.specifications || "No specifications added."}
+                  </p>
+                </div>
+                <div className="md:col-span-2">
+                  <p className="text-[11px] font-bold  text-slate-500">
+                    Remarks
+                  </p>
+                  <p className=" font-bold text-slate-900   rounded-lg  whitespace-pre-wrap">
+                    {asset.remarks || "No remarks added."}
                   </p>
                 </div>
               </div>
@@ -637,14 +626,6 @@ const AssetDetails = () => {
                       "No upgrade equipment recorded."}
                   </p>
                 </div>
-                <div className="md:col-span-2">
-                  <p className="text-[11px] font-bold  text-slate-500">
-                    Remarks
-                  </p>
-                  <p className=" font-bold text-slate-900   rounded-lg  whitespace-pre-wrap">
-                    {asset.remarks || "No remarks added."}
-                  </p>
-                </div>
               </div>
             </div>
           </div>
@@ -736,12 +717,19 @@ const AssetDetails = () => {
                   <p className="font-semibold text-slate-900 mt-1">
                     {employeeInfo.department || "N/A"}
                   </p>
+                  <div className="flex items-center gap-3 mt-5">
+                    <AssignAsset
+                      asset={asset}
+                      onAssigned={handleAssetAssigned}
+                    />
+
+                    <ReleaseAsset
+                      employee={employeeInfo}
+                      asset={asset}
+                      onReleased={handleAssetReleased}
+                    />
+                  </div>
                 </div>
-                <ReleaseAsset
-                  employee={employeeInfo}
-                  asset={asset}
-                  onReleased={handleAssetReleased}
-                />
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
@@ -752,6 +740,12 @@ const AssetDetails = () => {
                 <p className="mt-1 text-xs text-slate-400">
                   This asset is currently not assigned to an employee.
                 </p>
+                <div className="flex items-center gap-3 mt-5">
+                    <AssignAsset
+                      asset={asset}
+                      onAssigned={handleAssetAssigned}
+                    />
+                  </div>
               </div>
             )}
             {Array.isArray(asset?.oldUsers) && asset.oldUsers.length > 0 && (
@@ -763,21 +757,17 @@ const AssetDetails = () => {
                   </span>
                 </div>
 
-                <div className="divide-y divide-gray-100">
-                  {[...asset.oldUsers]
-                    .sort(
-                      (a, b) =>
-                        new Date(b.releaseDate) - new Date(a.releaseDate),
-                    )
+                <div className="divide-y divide-gray-100 max-h-[380px] overflow-y-auto">
+                  {[...asset.oldUsers].reverse()
                     .map((oldUser, index) => (
                       <div
                         key={index}
-                        className="px-3 py-2 hover:bg-gray-50/80 transition-colors space-y-1"
+                        className="px-3 py-2 hover:bg-gray-50/80 border-b border-gray-400 transition-colors space-y-1"
                       >
                         {/* Top Row: Employee Name + Release Date Badge */}
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-xs font-medium text-gray-800">
-                            {oldUser.employeeName || "Unknown Employee"}
+                            {index + 1}. {oldUser.employeeName || "Unknown Employee"}
                             {oldUser.employeeId
                               ? ` (${oldUser.employeeId})`
                               : ""}

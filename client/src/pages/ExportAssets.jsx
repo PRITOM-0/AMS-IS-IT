@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { useNavigate,Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   Download,
   FileSpreadsheet,
@@ -120,9 +120,12 @@ const ExportAssets = () => {
   useEffect(() => {
     const fetchAssets = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/assets/withemployeeandvendor`, {
-          credentials: "include",
-        });
+        const res = await fetch(
+          `${API_BASE_URL}/assets/withemployeeandvendor`,
+          {
+            credentials: "include",
+          },
+        );
         const data = await res.json();
         setAssets(data || []);
       } catch (error) {
@@ -130,7 +133,7 @@ const ExportAssets = () => {
         setAssets([]);
       }
     };
-    
+
     fetchAssets();
   }, []);
   console.log("Assets for export:", assets);
@@ -244,21 +247,21 @@ const ExportAssets = () => {
   }, [sortedAssets, filters]);
 
   useEffect(() => {
-  const sortedKeys = DEFAULT_EXPORT_FIELDS;
+    const sortedKeys = DEFAULT_EXPORT_FIELDS;
 
-  setAvailableExportFields(sortedKeys);
+    setAvailableExportFields(sortedKeys);
 
-  setSelectedExportFields((prevSelected) => {
-    if (!isInitialized) {
-      setIsInitialized(true);
-      return [...DEFAULT_EXPORT_FIELDS];
-    }
+    setSelectedExportFields((prevSelected) => {
+      if (!isInitialized) {
+        setIsInitialized(true);
+        return [...DEFAULT_EXPORT_FIELDS];
+      }
 
-    const prevSet = new Set(prevSelected);
+      const prevSet = new Set(prevSelected);
 
-    return sortedKeys.filter((key) => prevSet.has(key));
-  });
-}, [isInitialized]);
+      return sortedKeys.filter((key) => prevSet.has(key));
+    });
+  }, [isInitialized]);
 
   const toggleExportField = (field) => {
     setSelectedExportFields((prev) =>
@@ -271,63 +274,80 @@ const ExportAssets = () => {
   const handleExportFilteredAssets = (fields = selectedExportFields) => {
     if (!filteredAssets.length || !fields.length) return;
 
+    const formatDate = (value) => {
+      if (!value) return "";
+
+      const date = new Date(value);
+
+      if (Number.isNaN(date.getTime())) return "";
+
+      const day = String(date.getUTCDate()).padStart(2, "0");
+      const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+      const year = date.getUTCFullYear();
+
+      return `${day}-${month}-${year}`;
+    };
+
     const exportRows = filteredAssets.map((asset) => {
-  const employee = asset?.employeeId || {};
-  const vendor = asset?.vendorId || {};
-  const oldEmployee = asset?.oldUsers?.at(-1) || {};
+      const employee = asset?.employeeId || {};
+      const vendor = asset?.vendorId || {};
+      const oldEmployee = asset?.oldUsers?.at(-1) || {};
 
-  const fieldMapping = {
-    employeeName: employee.employeeName,
-    employeeId: employee.employeeId,
-    designation: employee.designation,
-    vendorName: vendor.vendorName,
-    contactPerson: vendor.contactPerson,
-    contact: vendor.contact,
-    address: vendor.address,
-    company: asset.company,
-    location: asset.location,
-    department: asset.department,
-    floor: asset.floor,
-    room: asset.room,
-    equipment: asset.equipment,
-    assetCode: asset.assetCode,
-    brand: asset.brand,
-    model: asset.model,
-    serialNumber: asset.serialNumber,
-    specifications: asset.specifications,
-    macAddress: asset.macAddress,
-    ecfNumber: asset.ecfNumber,
-    workOrderNumber: asset.workOrderNumber,
-    status: asset.status,
-    oldEmployeeName: oldEmployee.employeeName,
-    oldEmployeeId: oldEmployee.employeeId,
-    receivedDate: asset.receivedDate,
-    purchaseDate: asset.purchaseDate,
-    purchasePrice: asset.purchasePrice,
-    warrantyStart: asset.warrantyStart,
-    warrantyEnd: asset.warrantyEnd,
-    warrantyYears: asset.warrantyYears,
-    remarks: asset.remarks,
-    surveyStatus: asset.surveyStatus,
-    upgradeEquipments: asset.upgradeEquipments,
-    surveyTakenBy: asset.surveyTakenBy,
-  };
+      const fieldMapping = {
+        employeeName: employee.employeeName,
+        employeeId: employee.employeeId,
+        designation: employee.designation,
+        vendorName: vendor.vendorName,
+        contactPerson: vendor.contactPerson,
+        contact: vendor.contact,
+        address: vendor.address,
+        company: asset.company,
+        location: asset.location,
+        department: asset.department,
+        floor: asset.floor,
+        room: asset.room,
+        equipment: asset.equipment,
+        assetCode: asset.assetCode,
+        brand: asset.brand,
+        model: asset.model,
+        serialNumber: asset.serialNumber,
+        specifications: asset.specifications,
+        macAddress: asset.macAddress,
+        ecfNumber: asset.ecfNumber,
+        workOrderNumber: asset.workOrderNumber,
+        status: asset.status,
+        oldEmployeeName: oldEmployee.employeeName,
+        oldEmployeeId: oldEmployee.employeeId,
 
-  const row = {};
+        // Convert ISO dates to DD-MM-YYYY
+        receivedDate: formatDate(asset.receivedDate),
+        purchaseDate: formatDate(asset.purchaseDate),
+        warrantyStart: formatDate(asset.warrantyStart),
+        warrantyEnd: formatDate(asset.warrantyEnd),
 
-  fields.forEach((field) => {
-    const value = fieldMapping[field];
+        purchasePrice: asset.purchasePrice,
+        warrantyYears: asset.warrantyYears,
+        remarks: asset.remarks,
+        surveyStatus: asset.surveyStatus,
+        upgradeEquipments: asset.upgradeEquipments,
+        surveyTakenBy: asset.surveyTakenBy,
+      };
 
-    row[field] =
-      value === null || value === undefined
-        ? ""
-        : typeof value === "object"
-          ? JSON.stringify(value)
-          : value;
-  });
+      const row = {};
 
-  return row;
-});
+      fields.forEach((field) => {
+        const value = fieldMapping[field];
+
+        row[field] =
+          value === null || value === undefined
+            ? ""
+            : typeof value === "object"
+              ? JSON.stringify(value)
+              : value;
+      });
+
+      return row;
+    });
 
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.json_to_sheet(exportRows);

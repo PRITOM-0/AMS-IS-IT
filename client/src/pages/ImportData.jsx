@@ -56,19 +56,44 @@ const EXCEL_COLUMNS = [
 
 const PREVIEW_COLUMNS = [
   "employeeName",
+  "employeeId",
+  "designation",
+
   "vendorName",
+  "contactPerson",
+  "contact",
+  "address",
+
   "company",
   "location",
   "department",
+  "floor",
+  "room",
+
   "equipment",
   "assetCode",
   "brand",
+  "model",
+  "serialNumber",
+  "specifications",
+  "macAddress",
+  "ecfNumber",
+  "workOrderNumber",
   "status",
+
+  "oldEmployeeName",
+  "oldEmployeeId",
+
+  "receivedDate",
   "purchaseDate",
   "purchasePrice",
+  "warrantyStart",
+  "warrantyEnd",
   "warrantyYears",
   "remarks",
   "surveyStatus",
+  "upgradeEquipments",
+  "surveyTakenBy",
 ];
 
 export default function ImportData() {
@@ -124,7 +149,6 @@ export default function ImportData() {
         defval: "",
         raw: false,
       });
-      
 
       if (!excelRows.length) {
         throw new Error("Excel file does not contain any data rows.");
@@ -164,7 +188,6 @@ export default function ImportData() {
 
       const normalizedRows = excelRows.map((row) => {
         const normalized = {};
-         
 
         for (const column of EXCEL_COLUMNS) {
           const cell = row[column];
@@ -184,8 +207,6 @@ export default function ImportData() {
         } loaded successfully.`,
       );
     } catch (err) {
-       
-
       setError(err.message || "Failed to read Excel file.");
     } finally {
       setReading(false);
@@ -235,8 +256,6 @@ export default function ImportData() {
 
       setSuccess(data.message || "Import completed successfully.");
     } catch (err) {
-       
-
       setResult(err.response?.data || null);
 
       setError(err.response?.data?.message || err.message || "Import failed.");
@@ -470,24 +489,18 @@ export default function ImportData() {
               </div>
 
               {/* Preview table */}
-
-              <div className="border border-gray-200 rounded-lg overflow-auto">
-                <table className="min-w-max w-full text-sm">
-                  <thead className="bg-gray-100">
+              <div className="max-h-[400px] overflow-auto border border-gray-200 rounded-lg">
+                <table className="w-full table-auto text-xs">
+                  <thead className="sticky top-0 z-10 bg-gray-100">
                     <tr>
-                      <th className="px-4 py-3 text-left">#</th>
+                      <th className="px-2 py-2 text-left whitespace-nowrap">
+                        #
+                      </th>
 
                       {PREVIEW_COLUMNS.map((column) => (
                         <th
                           key={column}
-                          className="
-                              px-4
-                              py-3
-                              text-left
-                              whitespace-nowrap
-                              font-medium
-                              text-gray-700
-                            "
+                          className="px-2 py-2 text-left font-medium text-gray-700 whitespace-nowrap"
                         >
                           {column}
                         </th>
@@ -496,20 +509,12 @@ export default function ImportData() {
                   </thead>
 
                   <tbody>
-                    {rows.slice(0, 10).map((row, index) => (
+                    {rows.map((row, index) => (
                       <tr key={index} className="border-t border-gray-100">
-                        <td className="px-4 py-3">{index + 1}</td>
+                        <td className="px-2 py-2">{index + 1}</td>
 
                         {PREVIEW_COLUMNS.map((column) => (
-                          <td
-                            key={column}
-                            className="
-                                    px-4
-                                    py-3
-                                    whitespace-nowrap
-                                    text-gray-700
-                                  "
-                          >
+                          <td key={column} className="px-2 py-2 text-gray-700">
                             {row[column]}
                           </td>
                         ))}
@@ -518,7 +523,6 @@ export default function ImportData() {
                   </tbody>
                 </table>
               </div>
-
               {rows.length > 20 && (
                 <p className="mt-2 text-xs text-gray-500">
                   Showing first 20 rows. All {rows.length} rows will be
