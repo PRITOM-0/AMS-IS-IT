@@ -2,33 +2,30 @@ import Employee from "../models/Employee.js";
 import Asset from "../models/Asset.js";
 import { createLog } from "./logsController.js";
 
-
 // GET /api/employees
+
 export const getEmployees = async (req, res) => {
   try {
-    let employees = await Employee.find().sort({
-      createdAt: -1
-    });
-    
-    if (
-      req.user.role?.toLowerCase() !== "admin" &&
-      !req.user.locations?.some((l) => l.toLowerCase() === "all")
-    ) {
-      
-      employees = employees.filter((employee) =>
-        req.user.locations
-          .map((l) => l.toLowerCase())
-          .includes(employee.location?.toLowerCase()),
-      );
+    const role = req.user?.role?.toLowerCase();
+    const locations = req.user?.locations || [];
+
+    let employees;
+
+    if (role === "admin" || locations.includes("all")) {
+      employees = await Employee.find().sort({ createdAt: -1 });
+    } else {
+      employees = await Employee.find({
+        location: { $in: locations },
+      }).sort({ createdAt: -1 });
     }
 
-    res.status(200).json(employees);
+    return res.status(200).json(employees);
   } catch (error) {
     console.error("Get employees error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to fetch employees",
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -37,12 +34,12 @@ export const getEmployees = async (req, res) => {
 export const getEmployeeById = async (req, res) => {
   try {
     const employee = await Employee.findOne({
-      _id: req.params.id
+      _id: req.params.id,
     });
 
     if (!employee) {
       return res.status(404).json({
-        message: "Employee not found"
+        message: "Employee not found",
       });
     }
 
@@ -52,7 +49,7 @@ export const getEmployeeById = async (req, res) => {
 
     res.status(500).json({
       message: "Failed to fetch employee",
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -65,7 +62,7 @@ export const createEmployee = async (req, res) => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       assetlist: req.body.assetlist || [],
-      assethistory: req.body.assethistory || []
+      assethistory: req.body.assethistory || [],
     });
 
     // Log the creation action
@@ -82,7 +79,7 @@ export const createEmployee = async (req, res) => {
 
     res.status(400).json({
       message: "Failed to create employee",
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -90,7 +87,7 @@ export const createEmployee = async (req, res) => {
 // PUT /api/employees/:id
 export const updateEmployee = async (req, res) => {
   try {
-    const {createdAt, ...updateData } = req.body;
+    const { createdAt, ...updateData } = req.body;
 
     updateData.updatedAt = new Date().toISOString();
 
@@ -99,13 +96,13 @@ export const updateEmployee = async (req, res) => {
       updateData,
       {
         returnDocument: "after",
-        runValidators: true
-      }
+        runValidators: true,
+      },
     );
 
     if (!employee) {
       return res.status(404).json({
-        message: "Employee not found"
+        message: "Employee not found",
       });
     }
     // Log the update action
@@ -122,7 +119,7 @@ export const updateEmployee = async (req, res) => {
 
     res.status(400).json({
       message: "Failed to update employee",
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -130,7 +127,7 @@ export const updateEmployee = async (req, res) => {
 // PATCH /api/employees/:id
 export const patchEmployee = async (req, res) => {
   try {
-    const {createdAt, ...updateData } = req.body;
+    const { createdAt, ...updateData } = req.body;
 
     updateData.updatedAt = new Date().toISOString();
 
@@ -139,13 +136,13 @@ export const patchEmployee = async (req, res) => {
       { $set: updateData },
       {
         new: true,
-        runValidators: true
-      }
+        runValidators: true,
+      },
     );
 
     if (!employee) {
       return res.status(404).json({
-        message: "Employee not found"
+        message: "Employee not found",
       });
     }
 
@@ -155,7 +152,7 @@ export const patchEmployee = async (req, res) => {
 
     res.status(400).json({
       message: "Failed to update employee",
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -183,7 +180,7 @@ export const deleteEmployee = async (req, res) => {
             employeeId: null,
             receivedDate: null,
           },
-        }
+        },
       );
     }
 

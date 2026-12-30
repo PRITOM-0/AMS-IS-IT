@@ -157,7 +157,7 @@ const Login = ({ setIsLoggedIn, setUser }) => {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-xs font-semibold tracking-wider">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-              SYSTEM ONLINE
+              SYSTEM ONLINE Version 1.0
             </div>
 
             <h1 className="text-white text-4xl md:text-5xl font-black tracking-tight drop-shadow-sm">

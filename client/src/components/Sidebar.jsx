@@ -40,11 +40,12 @@ function Sidebar({ user }) {
           icon: <MdInventory  size={17} />,
           path: "/assets",
         },
-        {
-          label: "Assign Assets",
-          icon: <FaShareSquare size={17} />,
-          path: "/assign-assets",
-        },
+        // },
+        // {
+        //   label: "Assign Assets",
+        //   icon: <FaShareSquare size={17} />,
+        //   path: "/assign-assets",
+        // },
         {
           label: "Employees",
           icon: <FaUserTie size={17} />,
